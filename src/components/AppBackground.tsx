@@ -6,12 +6,15 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../store/app'
 import { bakeWallpaper } from '../lib/wallpaper'
+import { supportsOsBlur } from '../lib/platform'
 import DitherBackground, { type AsciiStyle } from './DitherBackground'
 
-// True acrylic (desktop app) is drawn by Windows behind a transparent
-// window — this layer must stay empty there. Browser builds have no OS
-// blur, so they fall back to the CSS blobs below.
-const isDesktopApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+// True acrylic (Windows/macOS desktop app) is drawn by the OS behind a
+// transparent window — this layer must stay empty there. Browsers and
+// Linux/WebKitGTK (no compositor blur) fall back to the CSS blobs below.
+const osBlur = supportsOsBlur()
+const isDesktopApp =
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && osBlur
 
 /** The wallpaper paints from a BAKED bitmap (see lib/wallpaper.ts): never
  *  a fullscreen CSS `filter: blur()`, which WebView2 can't composite
@@ -67,8 +70,9 @@ export default function AppBackground() {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
-      {/* Acrylic: soft drifting color blobs under a heavy blur. Only the
-          browser fallback — the desktop app shows the real desktop instead. */}
+      {/* Acrylic: soft drifting color blobs under a heavy blur. The
+          fallback everywhere the OS can't blur (browsers, Linux) — the
+          Windows/macOS desktop app shows the real desktop instead. */}
       {bgMode === 'acrylic' &&
         !isDesktopApp && (
           <div

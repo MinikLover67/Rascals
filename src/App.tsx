@@ -27,6 +27,7 @@ import { getVoice, startSession, stopSession } from './lib/session'
 import { checkForUpdates } from './lib/updater'
 import { useIsMobile } from './lib/useIsMobile'
 import { pairingKeyFromUrl } from './lib/pairing'
+import { supportsOsBlur } from './lib/platform'
 import { groupChatKey, useApp } from './store/app'
 
 function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
@@ -423,28 +424,29 @@ export default function App() {
     else document.documentElement.dataset.bgGlass = '1'
   }, [bgMode])
 
-  // Acrylic hands the blur to Windows itself: the window turns truly
-  // transparent (desktop shows through, Windhawk-style), the page paints
-  // nothing behind the panels, and no dim layer is added. Browser builds
-  // have no OS blur, so they keep the CSS-blob fallback from
-  // AppBackground instead.
+  // Acrylic hands the blur to the OS: the window turns truly transparent
+  // (desktop shows through, Windhawk-style), the page paints nothing behind
+  // the panels, and no dim layer is added. Platforms without an OS blur
+  // (Linux, browser builds) keep the CSS-blob fallback from AppBackground
+  // instead — setEffects(Acrylic) is a no-op there anyway.
   const isDesktopApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+  const osBlur = supportsOsBlur()
   useEffect(() => {
     const root = document.documentElement
-    if (bgMode === 'acrylic' && isDesktopApp) {
+    if (bgMode === 'acrylic' && isDesktopApp && osBlur) {
       root.dataset.bgAcrylic = '1'
       void import('@tauri-apps/api/window').then(({ getCurrentWindow, Effect }) =>
         getCurrentWindow().setEffects({ effects: [Effect.Acrylic] }).catch(() => {}),
       )
     } else {
       delete root.dataset.bgAcrylic
-      if (isDesktopApp) {
+      if (isDesktopApp && osBlur) {
         void import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
           getCurrentWindow().clearEffects().catch(() => {}),
         )
       }
     }
-  }, [bgMode, isDesktopApp])
+  }, [bgMode, isDesktopApp, osBlur])
 
   // Custom accent overrides the theme default. Only well-formed #rrggbb is
   // applied — a corrupt stored value falls back to the theme accent. The

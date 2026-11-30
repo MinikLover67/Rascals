@@ -27,6 +27,7 @@ import { getVoice } from '../lib/session'
 import { checkForUpdates } from '../lib/updater'
 import { clearCustomSound, importCustomSound, playSound } from '../lib/sound'
 import { qrSvg as renderQrSvg } from '../lib/qr'
+import { supportsOsBlur } from '../lib/platform'
 import { useApp, type SoundEvent } from '../store/app'
 import { hashPin, pinValid, randomSalt, verifyPin } from '../lib/applock'
 import ColorPicker from './ColorPicker'
@@ -884,11 +885,11 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
 type Diag = ReturnType<typeof import('../lib/session').diagnostics>
 
 // ── App background ────────────────────────────────────────────────────────
-// Four looks behind the whole window. Acrylic is the real Windows effect:
-// the window goes truly transparent and the desktop shows through, blurred
-// by the OS — no dim layer. Browser builds fall back to CSS blobs. Panels
-// stay readable in every mode (App.tsx applies the glass classes; the
-// canvas modes render in AppBackground).
+// Four looks behind the whole window. Acrylic is the real Windows/macOS
+// effect: the window goes truly transparent and the desktop shows through,
+// blurred by the OS — no dim layer. Browsers and Linux (no compositor blur)
+// fall back to CSS blobs. Panels stay readable in every mode (App.tsx
+// applies the glass classes; the canvas modes render in AppBackground).
 
 const BG_MODES: Array<{
   id: 'standard' | 'acrylic' | 'image' | 'ascii'
@@ -896,7 +897,7 @@ const BG_MODES: Array<{
   hint: string
 }> = [
   { id: 'standard', label: 'Standard', hint: 'normal' },
-  { id: 'acrylic', label: 'Acrylic', hint: 'see-through' },
+  { id: 'acrylic', label: 'Acrylic', hint: supportsOsBlur() ? 'see-through' : 'soft colors' },
   { id: 'image', label: 'Image', hint: 'your picture' },
   { id: 'ascii', label: 'ASCII', hint: 'moving letters' },
 ]

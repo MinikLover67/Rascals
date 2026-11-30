@@ -1,5 +1,5 @@
-# Builds + signs + publishes a Rascals release from a tag. No local Windows
-# machine needed: push a tag (v0.1.28), GitHub Actions does the rest — signed
+# Builds + signs + publishes a Rascals release from a tag. No local machines
+# needed: push a tag (v0.2.0), GitHub Actions does the rest — signed
 # installers plus the updater manifest (latest.json) land on the release.
 #
 # One-time setup (done): the minisign key lives in the repo Actions secrets
@@ -7,6 +7,11 @@
 # scripts/gh-secrets.mjs. The public key is baked into every installed copy,
 # so the SAME key must be used forever — losing it means shipping a new app
 # identity old installs won't trust.
+#
+# Two jobs, sequential on purpose: Windows first creates the release and its
+# latest.json, then Linux appends deb/rpm/AppImage assets and merges its
+# platform entries into that same latest.json. Running them in parallel would
+# race on the manifest and one platform's updater entry would be lost.
 
 name: Release
 
@@ -18,7 +23,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  release-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,3 +75,64 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: '--bundles nsis'
+
+  release-linux:
+    needs: release-windows
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # WebKitGTK 4.1 + GTK3 + Ayatana tray + SVG icons; libfuse2 is needed
+      # by appimagetool on the 22.04 runner.
+      - name: Install Linux webview deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Version from tag
+        id: ver
+        shell: bash
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Bump manifests to tag version
+        shell: bash
+        run: node scripts/bump-version.mjs "${{ steps.ver.outputs.version }}"
+
+      - name: Install frontend deps
+        run: npm install --no-audit --no-fund
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build phone web app (single file)
+        shell: bash
+        run: npm run build:single
+
+      # Linux artifacts are signed with the same minisign key, so the in-app
+      # updater verifies them exactly like the Windows ones; tauri-action
+      # merges the linux entries into the latest.json the Windows job
+      # already published (hence `needs:` above).
+      - name: Build, sign and publish release (Linux)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Rascals v__VERSION__'
+          releaseBody: 'Auto-updates all installed copies. Full change list is in the in-app What''s New screen. Installers are signed; the updater manifest (latest.json) is attached.'
+          releaseDraft: false
+          prerelease: false
+          args: '--bundles deb,rpm,appimage'

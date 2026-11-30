@@ -455,28 +455,41 @@ fn main() {
             // sharing silently fails: WebView2 never surfaces mic/camera
             // prompts, and on Linux WebKitGTK's default for unanswered
             // permission requests is Deny.
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("Rascals")
-                .inner_size(1280.0, 800.0)
-                .min_inner_size(940.0, 600.0)
-                .decorations(false)
-                // Per-pixel transparency so the acrylic look can show the
-                // real desktop through the window. The OS blur itself is
-                // toggled at runtime (setEffects/clearEffects) from the
-                // Appearance setting; standard mode paints the page
-                // background opaque, so the window looks unchanged there.
-                .transparent(true)
-                // conf used dragDropEnabled:false — HTML5 drag events stay on.
-                .disable_drag_drop_handler()
-                .on_permission_request(|_, kind| match kind {
-                    // Voice needs the mic; screen share needs display capture.
-                    // Camera stays allowed for future video calls.
-                    PermissionKind::Microphone
-                    | PermissionKind::Camera
-                    | PermissionKind::DisplayCapture => PermissionResponse::Allow,
-                    _ => PermissionResponse::Default,
-                })
-                .build()?;
+            let builder = WebviewWindowBuilder::new(
+                app,
+                "main",
+                WebviewUrl::App("index.html".into()),
+            )
+            .title("Rascals")
+            .inner_size(1280.0, 800.0)
+            .min_inner_size(940.0, 600.0)
+            .decorations(false)
+            // conf used dragDropEnabled:false — HTML5 drag events stay on.
+            .disable_drag_drop_handler()
+            .on_permission_request(|_, kind| match kind {
+                // Voice needs the mic; screen share needs display capture.
+                // Camera stays allowed for future video calls.
+                PermissionKind::Microphone
+                | PermissionKind::Camera
+                | PermissionKind::DisplayCapture => PermissionResponse::Allow,
+                _ => PermissionResponse::Default,
+            });
+            // Per-pixel transparency exists so the acrylic look can show the
+            // real desktop through the window. The OS blur itself is toggled
+            // at runtime (setEffects/clearEffects) from the Appearance
+            // setting; standard mode paints the page background opaque, so
+            // the window looks unchanged there.
+            //
+            // Linux/WebKitGTK has no compositor-backed acrylic: a transparent
+            // window with nothing behind it renders black or tears, so the
+            // shell stays opaque there and the acrylic look degrades to the
+            // in-app color-blob fallback (same as browser builds) — see
+            // AppBackground.tsx / App.tsx.
+            #[cfg(not(target_os = "linux"))]
+            let builder = builder.transparent(true);
+            #[cfg(target_os = "linux")]
+            let builder = builder.transparent(false);
+            builder.build()?;
             Ok(())
         })
         .manage(Mutex::new(PhoneServer::new()))

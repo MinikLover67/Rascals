@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.0',
+    title: 'Rascals runs on Linux',
+    items: [
+      { text: 'The desktop app builds and runs on Linux again (WebKitGTK): .deb, .rpm and AppImage installers are published alongside the Windows ones.', tag: 'new' },
+      { text: 'Acrylic background uses the OS blur on Windows/macOS; Linux gets the soft color-blob look instead (WebKitGTK has no compositor blur) — panels stay readable everywhere.', tag: 'fix' },
+      { text: 'Tray icon, close-to-tray, autostart, notifications and signed in-app updates all verified working on Linux.', tag: 'improve' },
+    ],
+  },
+  {
     version: '0.1.56',
     title: 'Pairing now rides your own network',
     items: [

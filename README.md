@@ -17,7 +17,7 @@
   <a href="https://github.com/MinikLover67/Rascals/releases"><img src="https://img.shields.io/github/v/release/MinikLover67/Rascals?include_prereleases" alt="Latest release"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"/></a>
   <a href="https://github.com/MinikLover67/Rascals/releases"><img src="https://img.shields.io/github/downloads/MinikLover67/Rascals/total" alt="Downloads"/></a>
-  <img src="https://img.shields.io/badge/platform-Windows-blue" alt="platform: Windows"/>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-blue" alt="platform: Windows and Linux"/>
 </p>
 
 <p align="center">
@@ -65,13 +65,19 @@ Rascals is serverless by design. Some trade-offs are permanent, others are on th
 - Richer server moderation (roles, logs, moderation when the creator is offline).
 - Independent third-party security audit. Today the published self-audit ([SECURITY.md](SECURITY.md)) is the reference.
 
-**Windows-only today.** Linux support was dropped (WebKitGTK differences); macOS is not signed/notarized. Windows SmartScreen may warn about the unsigned installer. The releases are built by CI from this repo, and the update signature is what matters. Code-signing certificates are on the roadmap.
+**Windows and Linux today.** macOS is not signed/notarized. Windows SmartScreen may warn about the unsigned installer; on Linux the AppImage needs `libfuse2` (the .deb/.rpm pull their dependencies automatically). The acrylic background look uses the OS blur on Windows and falls back to soft in-app colors on Linux (WebKitGTK has no compositor blur). The releases are built by CI from this repo, and the update signature is what matters. Code-signing certificates are on the roadmap.
 
-## Install on Windows
+## Install
 
-Download `Rascals_<version>_x64-setup.exe` from
+**Windows:** download `Rascals_<version>_x64-setup.exe` from
 [Releases](https://github.com/MinikLover67/Rascals/releases) and run it.
-After the first install, updates arrive inside the app automatically.
+
+**Linux:** grab `Rascals_<version>_amd64.deb` (Debian/Ubuntu),
+`Rascals_<version>_amd64.rpm` (Fedora/RHEL) or the
+`Rascals_<version>_amd64.AppImage` (anything else) from
+[Releases](https://github.com/MinikLover67/Rascals/releases).
+After the first install, updates arrive inside the app automatically on both
+platforms.
 
 ## Develop
 
@@ -83,6 +89,10 @@ npm run build      # frontend build
 npm run test       # vitest unit tests (pure protocol/display logic)
 npm run lint       # oxlint, must be clean
 ```
+
+Linux webview deps (Debian/Ubuntu):
+`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev`
+(Fedora: `webkit2gtk4.1-devel gtk3-devel libayatana-appindicator3-devel librsvg2-devel`).
 
 Cut a release: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version X.Y.Z -Notes "..."`
 then publish `release/vX.Y.Z/*` as a GitHub release (see [RELEASE.md](RELEASE.md)).

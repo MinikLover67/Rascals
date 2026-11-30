@@ -1,7 +1,7 @@
 [package]
 name = "rascals"
-version = "0.1.50"
-description = "Rascals — private peer-to-peer chat for Windows"
+version = "0.2.0"
+description = "Rascals — private peer-to-peer chat for desktop"
 authors = ["Rascals"]
 edition = "2021"
 rust-version = "1.77"
@@ -10,7 +10,11 @@ rust-version = "1.77"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2.12", features = ["tray-icon"] }
+# Pinned to the 2.13.x line: main.rs uses on_permission_request /
+# PermissionKind, which only exist from tauri 2.13. The npm half
+# (@tauri-apps/api) is pinned to the same 2.13.0 so JS and Rust stay in
+# lockstep — mismatched halves are what commit 860b78c fought before.
+tauri = { version = "2.13.0", features = ["tray-icon"] }
 axum = "0.8"
 tokio = { version = "1", features = ["rt", "net", "time", "macros"] }
 qrcode = "0.14"

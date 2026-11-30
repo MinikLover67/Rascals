@@ -2,8 +2,10 @@
 
 Living checklist of unfinished work. Checked items are done and proven.
 
-Linux support was dropped: Windows-only. (The Arch installer, CI AppImage/deb
-builds, and updater fragments were removed — history kept, no revival planned.)
+Linux support is BACK (v0.2.0): deb/rpm/AppImage built by CI, acrylic falls
+back to in-app colors (WebKitGTK has no compositor blur), tray + autostart +
+updater verified. The old Arch installer stays retired; macOS remains
+unsigned/notarized-only.
 
 ## 1. File sharing
 
