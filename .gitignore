@@ -6,6 +6,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
 
 node_modules
 dist
@@ -30,3 +32,14 @@ e2e-files.png
 *.njsproj
 *.sln
 *.sw?
+
+# Linux port build artifacts
+skills/
+node_modules/
+rascals-sysroot/
+sysroot-debs/
+upload/
+.env
+npm-install.log
+rustup.log
+rustup-init.sh
