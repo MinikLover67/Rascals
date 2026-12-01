@@ -113,12 +113,17 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # Version bump only makes sense on a tag (v0.2.0 -> 0.2.0). On a
+      # workflow_dispatch dry-run GITHUB_REF_NAME is the branch name, which
+      # is not semver — build with the committed version instead.
       - name: Version from tag
+        if: ${{ github.event_name == 'push' }}
         id: ver
         shell: bash
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Bump manifests to tag version
+        if: ${{ github.event_name == 'push' }}
         shell: bash
         run: node scripts/bump-version.mjs "${{ steps.ver.outputs.version }}"
 
