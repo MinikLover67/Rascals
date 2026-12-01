@@ -169,7 +169,7 @@ jobs:
           done
           echo '== AppImage carries the self-contained web app =='
           APPIMG=$(ls *.AppImage | head -1)
-          "$APPIMG" --appimage-extract > /dev/null
+          ./"$APPIMG" --appimage-extract > /dev/null
           grep -l 'rascals-web' squashfs-root/resources/app.asar >/dev/null 2>&1 \
             || grep -c 'single-file' squashfs-root/resources/app.asar >/dev/null 2>&1 \
             || { echo '::error::AppImage missing the single-file web app'; exit 1; }
