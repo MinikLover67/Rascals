@@ -18,12 +18,22 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Manual run = dry-run: builds and validates the Linux artifacts on the
+  # ubuntu-22.04 runner and uploads them as a workflow artifact, but never
+  # creates a GitHub release. Real releases only happen from a tag push
+  # (tauri-action derives the version from the tag, which a branch-name
+  # dispatch ref would break).
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  # In a dispatch run (dry-run) the Windows job is skipped: it only makes
+  # sense with a tag ref, and we are validating the Linux build before
+  # tagging for real.
   release-windows:
+    if: ${{ github.event_name == 'push' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +88,9 @@ jobs:
 
   release-linux:
     needs: release-windows
+    # On a dispatch run (dry-run) the Windows job is skipped, so run anyway;
+    # on a tag push both jobs must run in sequence.
+    if: ${{ !cancelled() && (needs.release-windows.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -124,6 +137,7 @@ jobs:
       # merges the linux entries into the latest.json the Windows job
       # already published (hence `needs:` above).
       - name: Build, sign and publish release (Linux)
+        if: ${{ github.event_name == 'push' }}
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -136,3 +150,50 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: '--bundles deb,rpm,appimage'
+
+      # Dry-run path (workflow_dispatch): same build, nothing published.
+      # Artifacts land in the workflow run for inspection, with hard gates:
+      # a binary needing newer glibc than the ubuntu-22.04 runner has, a deb
+      # depending on packages absent from 22.04, or an AppImage without
+      # bundled WebKitGTK all fail the job.
+      - name: Build (dry-run, no publish)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: npx tauri build --bundles deb,rpm,appimage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Validate artifacts (dry-run)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          cd src-tauri/target/release/bundle
+          echo '== artifacts =='
+          ls -la deb rpm appimage
+          APPIMG=$(ls appimage/*.AppImage)
+          echo '== extracting AppImage for inspection =='
+          "$APPIMG" --appimage-extract > /dev/null
+          echo '== glibc gate: nothing newer than GLIBC_2.35 (ubuntu-22.04 base) =='
+          MAX=$(objdump -T squashfs-root/usr/bin/rascals | grep -oE 'GLIBC_2\.[0-9]+' | sort -uV | tail -1)
+          echo "newest GLIBC symbol needed: $MAX"
+          [ "$MAX" \< "GLIBC_2.36" ] || { echo "::error::binary needs $MAX — too new for the ubuntu-22.04 base"; exit 1; }
+          echo '== deb dependency gate: every Depends must exist on ubuntu-22.04 =='
+          dpkg-deb -f deb/*.deb Depends
+          for dep in $(dpkg-deb -f deb/*.deb Depends | tr -d ' ' | tr ',' '\n' | cut -d: -f1); do
+            apt-cache show "$dep" >/dev/null 2>&1 || { echo "::error::deb depends on $dep, which does not exist on ubuntu-22.04"; exit 1; }
+          done
+          echo '== AppImage bundles WebKitGTK (nothing to compile on Gentoo etc.) =='
+          find squashfs-root -name 'libwebkit2gtk*' | head -5
+          N=$(find squashfs-root -name 'libwebkit2gtk*' | wc -l)
+          [ "$N" -gt 0 ] || { echo '::error::AppImage does not bundle WebKitGTK — Gentoo/Fedora users would have to compile it'; exit 1; }
+
+      - name: Upload dry-run artifacts
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-dry-run
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error

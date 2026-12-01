@@ -65,7 +65,7 @@ Rascals is serverless by design. Some trade-offs are permanent, others are on th
 - Richer server moderation (roles, logs, moderation when the creator is offline).
 - Independent third-party security audit. Today the published self-audit ([SECURITY.md](SECURITY.md)) is the reference.
 
-**Windows and Linux today.** macOS is not signed/notarized. Windows SmartScreen may warn about the unsigned installer; on Linux the AppImage needs `libfuse2` (the .deb/.rpm pull their dependencies automatically). The acrylic background look uses the OS blur on Windows and falls back to soft in-app colors on Linux (WebKitGTK has no compositor blur). The releases are built by CI from this repo, and the update signature is what matters. Code-signing certificates are on the roadmap.
+**Windows and Linux today.** macOS is not signed/notarized. Windows SmartScreen may warn about the unsigned installer; on Linux the AppImage bundles its own WebKitGTK/GTK (needs `libfuse2` to mount), and the .deb/.rpm pull their dependencies automatically. The acrylic background look uses the OS blur on Windows and falls back to soft in-app colors on Linux (WebKitGTK has no compositor blur). The releases are built by CI from this repo, and the update signature is what matters. Code-signing certificates are on the roadmap.
 
 ## Install
 
@@ -74,8 +74,13 @@ Rascals is serverless by design. Some trade-offs are permanent, others are on th
 
 **Linux:** grab `Rascals_<version>_amd64.deb` (Debian/Ubuntu),
 `Rascals_<version>_amd64.rpm` (Fedora/RHEL) or the
-`Rascals_<version>_amd64.AppImage` (anything else) from
+`Rascals_<version>_amd64.AppImage` from
 [Releases](https://github.com/MinikLover67/Rascals/releases).
+The AppImage bundles WebKitGTK and GTK, so it runs on any x86-64 distro
+(Gentoo, Arch, NixOS, openSUSE, …) without installing or compiling anything —
+just `chmod +x` and run it. It is the recommended download if your distro is
+not Debian/Ubuntu/Fedora, or if pulling the webkit2gtk dependency would mean
+building it from source (that compile takes hours and lots of RAM).
 After the first install, updates arrive inside the app automatically on both
 platforms.
 
