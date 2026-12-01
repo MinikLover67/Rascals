@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.1',
+    title: 'Clear answer when a webview has no WebRTC',
+    items: [
+      { text: "Linux desktop webviews (WebKitGTK) ship without a WebRTC backend in every distro today, which made adding a friend fail with \"Can't find variable: RTCPeerConnection\". The app now detects this and shows one clear message instead.", tag: 'fix' },
+      { text: 'Every release now ships rascals-web.html — the browser build with full WebRTC. Open it in Firefox or Chromium on Linux desktop for friends, chats, calls and files.', tag: 'new' },
+      { text: 'On webviews that do have WebRTC (newer WebKitGTK builds), the app now switches it on — WebRTC and getUserMedia were disabled by default.', tag: 'improve' },
+    ],
+  },
+  {
     version: '0.2.0',
     title: 'Rascals runs on Linux',
     items: [

@@ -156,6 +156,18 @@ jobs:
           prerelease: false
           args: '--bundles deb,rpm,appimage'
 
+      # The browser build has full WebRTC (WebKitGTK — the Linux desktop
+      # webview — ships without a WebRTC backend in every distro today), so
+      # it is the working Rascals on Linux desktop for P2P. Ship it as a
+      # release asset next to the installers.
+      - name: Attach browser build to the release
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp dist-single/index.html rascals-web.html
+          gh release upload "${{ github.ref_name }}" rascals-web.html --clobber
+
       # Dry-run path (workflow_dispatch): same build, nothing published.
       # Artifacts land in the workflow run for inspection, with hard gates:
       # a binary needing newer glibc than the ubuntu-22.04 runner has, a deb
@@ -201,4 +213,5 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
+            dist-single/index.html
           if-no-files-found: error

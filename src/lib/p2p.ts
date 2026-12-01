@@ -15,6 +15,7 @@ import { signHello, verifyHello } from './crypto'
 import type { Identity } from './identity'
 import { roomOpts } from './relays'
 import { dmRoomFor, groupRoomFor, lobbyRoomFor, serverRoomFor } from './rooms'
+import { hasWebRTC, requireWebRTC } from './webcap'
 import { useApp } from '../store/app'
 
 /** Current room options (settings snapshot per join — TURN edits apply to new rooms). */
@@ -631,6 +632,18 @@ export class P2P {
   /** Join my lobby and listen for incoming friend requests. */
   async start(): Promise<void> {
     if (this.lobby) return
+    if (!hasWebRTC()) {
+      // WebKitGTK (the Linux desktop webview) ships without a working WebRTC
+      // backend in every distro build today. One clear toast beats Trystero
+      // dying mid-peer-handshake with "Can't find variable: RTCPeerConnection".
+      console.warn('WebRTC unavailable — P2P stays offline in this webview')
+      useApp.getState().pushToast({
+        title: 'P2P unavailable in this window',
+        body: 'This webview has no WebRTC. For friends, chats and calls, open rascals-web.html (release page) in Firefox or Chromium.',
+        chatKey: null,
+      })
+      return
+    }
     const me = this.id.userId
     const lobby = joinRoom(opts(), lobbyRoomFor(me))
     this.lobby = lobby
@@ -657,6 +670,7 @@ export class P2P {
   }
 
   /** Send a friend request to the owner of a lobby room. */  async sendFriendRequest(targetUserId: string): Promise<void> {
+    requireWebRTC()
     const payload = await this.makeHello(targetUserId)
     const roomId = lobbyRoomFor(targetUserId)
     const existing = this.lobbySends.get(roomId)
@@ -722,6 +736,7 @@ export class P2P {
   /** Join (or reuse) the pairwise DM room for a friend. */
   async ensureDmRoom(friendId: string): Promise<void> {
     if (this.dmRooms.has(friendId)) return
+    requireWebRTC()
     const me = this.id.userId
     const room = joinRoom(opts(), await dmRoomFor(me, friendId))
     const entry: DmEntry = {
@@ -877,6 +892,7 @@ export class P2P {
   /** Join (or reuse) a group's shared room. Handlers come from setGroupHandlers. */
   async joinGroupRoom(groupId: string): Promise<void> {
     if (this.groupRooms.has(groupId)) return
+    requireWebRTC()
     const room = joinRoom(opts(), groupRoomFor(groupId))
     const entry: DmEntry = { room, friendId: groupId, peers: new Set(), senders: new Map() }
     this.groupRooms.set(groupId, entry)
@@ -974,6 +990,7 @@ export class P2P {
 
   async joinServerRoom(serverId: string): Promise<void> {
     if (this.serverRooms.has(serverId)) return
+    requireWebRTC()
     const room = joinRoom(opts(), serverRoomFor(serverId))
     const entry: DmEntry = { room, friendId: serverId, peers: new Set(), senders: new Map() }
     this.serverRooms.set(serverId, entry)

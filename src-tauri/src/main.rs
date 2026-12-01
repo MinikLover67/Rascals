@@ -490,6 +490,24 @@ fn main() {
             #[cfg(target_os = "linux")]
             let builder = builder.transparent(false);
             builder.build()?;
+
+            // WebKitGTK gates WebRTC and getUserMedia behind runtime settings
+            // that default to off — flip them on where the webview has them.
+            // Most distro WebKitGTK builds still ship without a WebRTC backend
+            // at all (the JS side detects that and points users at the browser
+            // build); where a backend exists the app must not silently stay
+            // P2P-less just because the settings sit at their defaults.
+            #[cfg(target_os = "linux")]
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.with_webview(|webview| {
+                    use webkit2gtk::{SettingsExt, WebViewExt};
+                    if let Some(settings) = webview.inner().settings() {
+                        settings.set_enable_webrtc(true);
+                        settings.set_enable_media_stream(true);
+                    }
+                });
+            }
+
             Ok(())
         })
         .manage(Mutex::new(PhoneServer::new()))

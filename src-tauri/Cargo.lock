@@ -2993,7 +2993,7 @@ dependencies = [
 
 [[package]]
 name = "rascals"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "qrcode",
@@ -3008,6 +3008,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tokio",
+ "webkit2gtk",
 ]
 
 [[package]]
