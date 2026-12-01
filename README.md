@@ -65,32 +65,33 @@ Rascals is serverless by design. Some trade-offs are permanent, others are on th
 - Richer server moderation (roles, logs, moderation when the creator is offline).
 - Independent third-party security audit. Today the published self-audit ([SECURITY.md](SECURITY.md)) is the reference.
 
-**Windows and Linux today.** macOS is not signed/notarized. Windows SmartScreen may warn about the unsigned installer; on Linux the AppImage bundles its own WebKitGTK/GTK (needs `libfuse2` to mount), and the .deb/.rpm pull their dependencies automatically — but Linux desktop lacks WebRTC in the webview (see Install), so the browser build `rascals-web.html` is the full experience there. The acrylic background look uses the OS blur on Windows and falls back to soft in-app colors on Linux (WebKitGTK has no compositor blur). The releases are built by CI from this repo, and the update signature is what matters. Code-signing certificates are on the roadmap.
+**Windows and Linux today.** macOS is not signed/notarized. Windows SmartScreen may warn about the unsigned installer; the Windows build auto-updates inside the app. Linux ships **Electron** builds (bundled Chromium, full WebRTC — see Install), so the .deb/.rpm pull only standard runtime libraries and the AppImage needs `libfuse2` to mount. Code-signing certificates are on the roadmap.
 
 ## Install
 
 **Windows:** download `Rascals_<version>_x64-setup.exe` from
 [Releases](https://github.com/MinikLover67/Rascals/releases) and run it.
+Auto-updates arrive inside the app.
 
 **Linux:** grab `Rascals_<version>_amd64.deb` (Debian/Ubuntu),
 `Rascals_<version>_amd64.rpm` (Fedora/RHEL) or the
 `Rascals_<version>_amd64.AppImage` from
 [Releases](https://github.com/MinikLover67/Rascals/releases).
-The AppImage bundles WebKitGTK and GTK, so it runs on any x86-64 distro
-(Gentoo, Arch, NixOS, openSUSE, …) without installing or compiling anything —
-just `chmod +x` and run it. It is the recommended download if your distro is
-not Debian/Ubuntu/Fedora, or if pulling the webkit2gtk dependency would mean
-building it from source (that compile takes hours and lots of RAM).
+Since 0.2.2 these are Electron builds: the app carries its own Chromium,
+which has full WebRTC, so friends, chats, voice calls and file transfer all
+work as a normal desktop app on any x86-64 distro — no WebKitGTK involved,
+nothing to compile (older releases used WebKitGTK and could not do P2P at
+all; if you are on 0.2.1 or older, please install this one manually).
 
-**Important for Linux desktop:** WebKitGTK — the webview every Linux desktop
-app of this kind uses — currently ships **without a working WebRTC backend**
-in every distro build (the GStreamer one was removed from WebKit in 2026
-while its replacement is still in progress). The desktop shell runs, but
-P2P (friends, chats, calls, files) needs WebRTC, so on Linux desktop use the
-browser build instead: download `rascals-web.html` from the same release and
-open it in Firefox or Chromium — real browsers have full WebRTC, so the
-complete app works. After the first install, updates arrive inside the app
-automatically on Windows (Linux desktop picks the new build from Releases).
+**Why Electron on Linux:** WebKitGTK — the webview every Linux desktop app
+of this kind uses — currently ships **without a working WebRTC backend**
+in any distro build (the GStreamer one was removed from WebKit in 2026
+while its replacement is still in progress), and Rascals' P2P transport
+needs WebRTC. The trade-offs of the Electron build: a standard window
+title bar instead of the custom one, notifications via the web API, and no
+in-app updater on Linux yet — check the Releases page for new versions.
+If you prefer zero install, `rascals-web.html` on the same release page is
+the identical app for Firefox/Chromium.
 
 ## Develop
 

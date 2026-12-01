@@ -1,0 +1,38 @@
+# Electron packaging for the Linux desktop build (Chromium = full WebRTC).
+# The Windows installers keep coming from Tauri (release.yml); Linux ships
+# from here because WebKitGTK cannot do WebRTC in any distro build today.
+appId: com.rascals.chat
+productName: Rascals
+
+directories:
+  output: electron-dist
+  buildResources: src-tauri/icons
+
+# Only what the shell needs: the main process and the self-contained page.
+files:
+  - electron/**/*
+  - single-file/rascals-web.html
+  - package.json
+
+linux:
+  maintainer: Rascals <rascals@com.rascals.chat>
+  icon: src-tauri/icons/icon.png
+  category: Network
+  # Same artifact naming the Tauri builds used, so the release layout and
+  # the README instructions stay recognizable — these REPLACE the Tauri
+  # Linux bundles (which had no working WebRTC, see electron/main.cjs).
+  artifactName: ${productName}_${version}_amd64.${ext}
+  target:
+    - AppImage
+    - deb
+    - rpm
+  desktop:
+    entry:
+      Name: Rascals
+      Comment: Private peer-to-peer chat
+      Categories: Network;InstantMessaging;
+
+publish:
+  provider: github
+  owner: MinikLover67
+  repo: Rascals

@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.2',
+    title: 'Linux desktop finally does friends, chats and calls',
+    items: [
+      { text: 'The Linux app is now built on Electron (Chromium) instead of WebKitGTK. Chromium has full WebRTC, so friend requests, chats, voice and files work as an app on every distro — no more "Can\'t find variable: RTCPeerConnection".', tag: 'new' },
+      { text: 'Same app, native window: the Linux build runs the identical chat UI in a real Chromium window with a standard title bar. Notifications use the web notification API; autostart and the in-app updater are Windows-only for now.', tag: 'improve' },
+      { text: 'Linux builds no longer auto-update — grab the new version from the Releases page when it comes out. The rascals-web.html browser build stays available as a zero-install alternative.', tag: 'fix' },
+    ],
+  },
+  {
     version: '0.2.1',
     title: 'Clear answer when a webview has no WebRTC',
     items: [

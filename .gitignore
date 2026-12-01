@@ -43,3 +43,8 @@ upload/
 npm-install.log
 rustup.log
 rustup-init.sh
+electron-dist/
+
+# crash dumps from local xvfb smoke tests
+core
+core.*
