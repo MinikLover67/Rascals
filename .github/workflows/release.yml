@@ -134,13 +134,18 @@ jobs:
         run: npm run build:single
 
       # Electron = Chromium = full WebRTC, so friends/chats/calls work as an
-      # app on every distro. Publishes the AppImage/deb/rpm to the release
-      # on a tag push (artifact naming matches the old Tauri bundles).
-      - name: Build and publish Linux app (Electron)
+      # app on every distro. Artifact naming matches the old Tauri bundles.
+      # NOTE: not --publish always — electron-builder's GitHub publisher
+      # refuses to attach to a release created by tauri-action ("existing
+      # type not compatible with publishing type"), so we upload by hand.
+      - name: Build Linux app (Electron)
+        run: npx electron-builder --linux --publish never
+
+      - name: Publish Linux artifacts
         if: ${{ github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --linux --publish always
+        run: gh release upload "${{ github.ref_name }}" electron-dist/*.AppImage electron-dist/*.deb electron-dist/*.rpm electron-dist/latest-linux.yml --clobber
 
       - name: Attach browser build to the release
         if: ${{ github.event_name == 'push' }}
