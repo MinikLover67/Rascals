@@ -3,6 +3,7 @@ import { Check, ChevronLeft, Copy, Paperclip, Pencil, Phone, Pin, PinOff, Reply,
 import AttachmentCard from './AttachmentCard'
 import { PeerAvatar } from './Avatar'
 import GifPicker from './GifPicker'
+import PingChip from './PingChip'
 import ProfileModal from './ProfileModal'
 import GroupInfoModal from './GroupInfoModal'
 import SettingsModal from './SettingsModal'
@@ -709,7 +710,13 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
         >
           <ChevronLeft size={18} />
         </button>
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${online ? 'bg-rascal-green' : 'bg-rascal-dim/40'}`} />
+        {/* DM chats: the presence dot doubles as the Discord-style ping
+            indicator — hover for the measured round-trip time in ms. */}
+        {!isGroup && friend ? (
+          <PingChip friendId={friend.userId} />
+        ) : (
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${online ? 'bg-rascal-green' : 'bg-rascal-dim/40'}`} />
+        )}
         {!isGroup && friend ? (
           <button
             onClick={() => setProfileUid(friend.userId)}

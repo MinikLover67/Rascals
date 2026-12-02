@@ -1,6 +1,6 @@
 [package]
 name = "rascals"
-version = "0.2.3"
+version = "0.2.4"
 description = "Rascals — private peer-to-peer chat for desktop"
 authors = ["Rascals"]
 edition = "2021"

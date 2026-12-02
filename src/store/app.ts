@@ -287,6 +287,10 @@ interface AppState {
   selectServer: (serverId: string | null) => void
   upsertServer: (s: ServerInfo) => void
   removeServer: (serverId: string) => void
+  /** Smoothed peer ping samples (friendId -> latest). Transient, never
+   *  persisted: a ping from a previous session says nothing about now. */
+  peerPings: Record<string, { ms: number | null; ts: number }>
+  setPeerPing: (friendId: string, ms: number | null) => void
 }
 
 const FRIENDS_KEY = 'rascals.friends.v1'
@@ -470,6 +474,20 @@ export const useApp = create<AppState>((set) => ({
   fkeys: load<Record<string, string>>(FKEYS_KEY, {}),
   voice: { call: null, channel: null, muted: false, deafened: false, sharing: false, camOn: false, participants: [], videosRev: 0 },
   availableUpdate: null,
+  peerPings: {},
+  setPeerPing: (friendId, ms) =>
+    set((s) => {
+      const prev = s.peerPings[friendId]
+      // null (peer offline / no reading) clears the value outright.
+      const next = ms === null ? null : { ms, ts: Date.now() }
+      if (!next) {
+        if (!prev) return s
+        const rest = { ...s.peerPings }
+        delete rest[friendId]
+        return { peerPings: rest }
+      }
+      return { peerPings: { ...s.peerPings, [friendId]: next } }
+    }),
   toasts: [],
   pushToast: (t) =>
     set((s) => {

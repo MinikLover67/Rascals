@@ -12,6 +12,7 @@
 
 import { getRelaySockets, joinRoom, selfId } from 'trystero'
 import { signHello, verifyHello } from './crypto'
+import { rttFromStats } from './ping'
 import type { Identity } from './identity'
 import { roomOpts } from './relays'
 import { dmRoomFor, groupRoomFor, lobbyRoomFor, serverRoomFor } from './rooms'
@@ -569,6 +570,48 @@ export class P2P {
 
   peerCount(friendId: string): number {
     return this.dmRooms.get(friendId)?.peers.size ?? 0
+  }
+
+  /** Latest RTT sample for a friend's live peer connection, in ms.
+   *  Reads the ICE agent's own measurement (getStats → nominated
+   *  candidate-pair currentRoundTripTime) — no extra wire traffic. Falls
+   *  back to a data-channel ping round trip when stats carry no RTT (some
+   *  TURN/relay paths). Returns null when there is no live DM peer. */
+  async peerPingMs(friendId: string): Promise<number | null> {
+    const entry = this.dmRooms.get(friendId)
+    if (!entry || entry.peers.size === 0) return null
+    let conns: Array<RTCPeerConnection | undefined> = []
+    try {
+      conns = Object.values(entry.room.getPeers() ?? {})
+    } catch {
+      return null
+    }
+    // Ask every live connection; keep the healthiest reading (min RTT).
+    let best: number | null = null
+    for (const pc of conns) {
+      if (!pc) continue
+      try {
+        const stats = await pc.getStats()
+        const rtt = rttFromStats(stats as unknown as Iterable<unknown>)
+        if (rtt !== null && (best === null || rtt < best)) best = rtt
+      } catch {
+        // this connection's stats are unavailable — try the next
+      }
+    }
+    if (best !== null) return best
+    // No RTT from stats (relayed/TURN paths on some servers): measure one
+    // real ping/pong over the data channel via trystero's room.ping().
+    for (const peerId of entry.peers) {
+      try {
+        const ms = await entry.room.ping(peerId)
+        if (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) {
+          if (best === null || ms < best) best = ms
+        }
+      } catch {
+        // peer went away mid-ping — nothing to add
+      }
+    }
+    return best
   }
 
   private async makeHello(to: string): Promise<HelloPayload> {

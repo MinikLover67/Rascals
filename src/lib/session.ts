@@ -11,6 +11,7 @@ import { shapeDisplayName, shortUid } from './format'
 import { P2P } from './p2p'
 import { NostrChannel } from './nostr-channel'
 import { playSound } from './sound'
+import { smoothPing, PING_INTERVAL_MS, PING_STALE_MS } from './ping'
 import { useApp } from '../store/app'
 
 let p2p: P2P | null = null
@@ -21,6 +22,8 @@ let serverChat: ServerApi | null = null
 let voice: VoiceApi | null = null
 let retryTimer: number | null = null
 let helloTimer: number | null = null
+/** Ping sampler timer (Discord-style RTT display). */
+let pingTimer: number | null = null
 /** Last hello (or room join) seen per friend — drives the stale sweep. */
 const lastSeen = new Map<string, number>()
 /** Last wedge-heal pass (room rejoins for silent-but-listed peers). */
@@ -76,6 +79,10 @@ export function stopSession(): void {
   if (helloTimer !== null) {
     clearInterval(helloTimer)
     helloTimer = null
+  }
+  if (pingTimer !== null) {
+    clearInterval(pingTimer)
+    pingTimer = null
   }
   try {
     window.removeEventListener('focus', refreshHellos)
@@ -390,6 +397,44 @@ export async function startSession(identity: Identity): Promise<void> {
     }
   }
   helloTimer = window.setInterval(beat, 30000)
+  // Discord-style ping sampler: every PING_INTERVAL_MS, measure RTT to each
+  // friend with a live DM connection (ICE stats first — zero wire traffic —
+  // data-channel ping as fallback), smooth with an EMA and park it in the
+  // store for the hover displays. Offline peers drop their sample.
+  const samplePings = (): void => {
+    try {
+      const inst = getP2P()
+      if (!inst) return
+      const st = useApp.getState()
+      for (const f of st.friends) {
+        if (!f.online || (inst.peerCount(f.userId) ?? 0) === 0) {
+          if (st.peerPings[f.userId]) st.setPeerPing(f.userId, null)
+          continue
+        }
+        void inst
+          .peerPingMs(f.userId)
+          .then((raw) => {
+            if (raw === null) {
+              const cur = useApp.getState().peerPings[f.userId]
+              // Only clear when it's genuinely stale — a single missed
+              // sample shouldn't blank a healthy reading.
+              if (cur && Date.now() - cur.ts > PING_STALE_MS) {
+                useApp.getState().setPeerPing(f.userId, null)
+              }
+              return
+            }
+            const prev = useApp.getState().peerPings[f.userId]?.ms ?? null
+            useApp.getState().setPeerPing(f.userId, smoothPing(prev, raw))
+          })
+          .catch(() => {})
+      }
+    } catch {
+      // pings must never break the app
+    }
+  }
+  if (pingTimer !== null) clearInterval(pingTimer)
+  pingTimer = window.setInterval(samplePings, PING_INTERVAL_MS)
+  window.setTimeout(samplePings, 2500) // first reading fast, not after 10 s
   window.addEventListener('focus', refreshHellos)
   window.addEventListener('online', refreshHellos)
 }

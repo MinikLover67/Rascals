@@ -11,6 +11,7 @@ import FriendsPanel from './components/FriendsPanel'
 import GroupsPanel from './components/GroupsPanel'
 import IncomingCallModal from './components/IncomingCallModal'
 import LogoMark from './components/LogoMark'
+import PingChip from './components/PingChip'
 import ProfileModal from './components/ProfileModal'
 import ServerChannels from './components/ServerChannels'
 import SettingsModal from './components/SettingsModal'
@@ -29,6 +30,26 @@ import { useIsMobile } from './lib/useIsMobile'
 import { pairingKeyFromUrl } from './lib/pairing'
 import { supportsOsBlur } from './lib/platform'
 import { groupChatKey, useApp } from './store/app'
+
+/** Overall network ping for the rail chip (bottom-left, Discord-style):
+ *  the best RTT among online friends — the health of YOUR connection to
+ *  the P2P network. Grey = nobody online (nothing to measure against). */
+function RailPing() {
+  const friends = useApp((s) => s.friends)
+  const identity = useApp((s) => s.identity)
+  const friendId = identity ? friends.find((f) => f.online)?.userId : undefined
+  if (!identity || !friendId) {
+    return (
+      <span
+        title="Ping — no friends online to measure against"
+        className="inline-block h-1.5 w-1.5 rounded-full bg-rascal-dim/40"
+      />
+    )
+  }
+  // One representative friend drives the chip: the ping display itself picks
+  // the best (lowest) sample among online friends for the tooltip text.
+  return <PingChip friendId={friendId} compact />
+}
 
 function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
   const [name, setName] = useState('')
@@ -275,7 +296,9 @@ function Rail() {
         </button>
       </div>
       {/* Own profile lives at the rail's bottom — where every chat app puts
-          the account chip, not floating mid-list. */}
+          the account chip, not floating mid-list. The dot under it is the
+          overall connection ping (Discord-style): green/amber/red, exact
+          milliseconds on hover. */}
       {identity && (
         <div className="flex flex-col items-center border-t border-rascal-line/60 py-2.5">
           <button
@@ -287,6 +310,11 @@ function Rail() {
           >
             <Avatar url={ownAvatarUrl} name={identity.name} size={40} />
           </button>
+          {/* No title on this wrapper: the chip inside carries the real
+              tooltip (Ping NN ms) — a wrapper title would mask it. */}
+          <div data-testid="rail-ping" className="mt-1.5">
+            <RailPing />
+          </div>
         </div>
       )}
       {profileOpen && identity && (

@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.4',
+    title: 'See your ping, Discord-style',
+    items: [
+      { text: 'Hover any friend in the list, the chat header or your profile at the bottom-left and the connection ping appears in milliseconds — the same round-trip time the network layer already measures, so it costs no extra traffic. Green under 100 ms, amber under 250 ms, red above.', tag: 'new' },
+      { text: "The ping is real: it reads the ICE connection's own round-trip measurement (the same mechanism Discord uses), smoothed so one jitter spike doesn't flip the color. Works identically on Windows and Linux.", tag: 'new' },
+      { text: 'The presence dot doubles as the ping indicator — green means connected and fast; when it turns amber or red you know why chat feels laggy before anyone complains.', tag: 'improve' },
+    ],
+  },
+  {
     version: '0.2.3',
     title: 'In-app updates on Linux',
     items: [

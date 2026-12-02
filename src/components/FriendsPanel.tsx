@@ -5,6 +5,7 @@ import { acceptRequest, getP2P, requestFriend, unfriend } from '../lib/session'
 import { useApp, unreadCount } from '../store/app'
 import { PeerAvatar, PeerName } from './Avatar'
 import LogoMark from './LogoMark'
+import PingChip from './PingChip'
 
 import ConnectionDoctor from './ConnectionDoctor'
 import CustomizeModal from './CustomizeModal'
@@ -285,10 +286,9 @@ export default function FriendsPanel() {
               >
                 <PeerAvatar userId={f.userId} name={f.displayName} size={32} />
               </button>
-              <span
-                className={`h-2.5 w-2.5 shrink-0 rounded-full ${f.online ? 'bg-rascal-green' : 'bg-rascal-dim/40'}`}
-                title={f.online ? 'online' : 'offline'}
-              />
+              {/* Presence dot = Discord-style ping indicator: green/amber/red
+                  by latency, exact ms on hover. Grey when offline. */}
+              <PingChip friendId={f.userId} />
               <div className="min-w-0 flex-1">
                 <PeerName userId={f.userId} name={f.displayName} className="block truncate text-sm font-medium" />                <div className="truncate font-mono text-[10px] text-rascal-dim">
                   {f.online ? 'online' : shortId(f.userId)}

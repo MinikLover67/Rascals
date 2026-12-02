@@ -21,6 +21,7 @@ release/
 send-message.png
 e2e-fail-*.png
 e2e-files.png
+e2e-ping-pass.png
 
 # Editor directories and files
 .vscode/*
