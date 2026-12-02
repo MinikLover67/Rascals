@@ -165,7 +165,11 @@ jobs:
           set -euo pipefail
           cd electron-dist
           echo '== artifacts =='
-          ls -la *.deb *.rpm *.AppImage
+          ls -la *.deb *.rpm *.AppImage latest-linux.yml
+          echo '== updater feed present and sane =='
+          grep -q "version: " latest-linux.yml
+          grep -q "sha512: " latest-linux.yml
+          grep -q "url: " latest-linux.yml
           echo '== deb dependency gate: every Depends must exist on ubuntu-22.04 =='
           dpkg-deb -f *.deb Depends
           for dep in $(dpkg-deb -f *.deb Depends | tr -d ' ' | tr ',' '\n' | cut -d: -f1); do
@@ -178,6 +182,19 @@ jobs:
           grep -l 'rascals-web' squashfs-root/resources/app.asar >/dev/null 2>&1 \
             || grep -c 'single-file' squashfs-root/resources/app.asar >/dev/null 2>&1 \
             || { echo '::error::AppImage missing the single-file web app'; exit 1; }
+          echo '== updater files baked into every package =='
+          grep -q 'provider: github' squashfs-root/resources/app-update.yml \
+            || { echo '::error::AppImage missing app-update.yml (GitHub provider)'; exit 1; }
+          test -f linux-unpacked/resources/package-type \
+            || { echo '::error::unpacked build missing package-type (deb/rpm updater detection)'; exit 1; }
+          echo "package-type: $(cat linux-unpacked/resources/package-type)"
+          grep -c 'electron-updater' linux-unpacked/resources/app.asar >/dev/null \
+            || { echo '::error::electron-updater not packed into app.asar'; exit 1; }
+          dpkg-deb -x *.deb /tmp/deb-check
+          test -f /tmp/deb-check/opt/Rascals/resources/app-update.yml \
+            || { echo '::error::deb missing app-update.yml'; exit 1; }
+          [ "$(cat /tmp/deb-check/opt/Rascals/resources/package-type)" = "deb" ] \
+            || { echo '::error::deb package-type file wrong'; exit 1; }
           echo '== unpacked shell smoke check: main.cjs + chromium present =='
           test -f linux-unpacked/resources/app.asar
           test -f linux-unpacked/rascals

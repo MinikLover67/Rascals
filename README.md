@@ -82,14 +82,18 @@ which has full WebRTC, so friends, chats, voice calls and file transfer all
 work as a normal desktop app on any x86-64 distro — no WebKitGTK involved,
 nothing to compile (older releases used WebKitGTK and could not do P2P at
 all; if you are on 0.2.1 or older, please install this one manually).
+Since 0.2.3 the Linux app updates itself in-app, like on Windows: a
+banner appears when a new release is out, "Install and restart" downloads
+it (with progress display) and installs it — AppImage installs replace
+themselves, deb/rpm installs ask for your system password once. Downloads
+are sha512-verified over HTTPS from the GitHub releases.
 
 **Why Electron on Linux:** WebKitGTK — the webview every Linux desktop app
 of this kind uses — currently ships **without a working WebRTC backend**
 in any distro build (the GStreamer one was removed from WebKit in 2026
 while its replacement is still in progress), and Rascals' P2P transport
 needs WebRTC. The trade-offs of the Electron build: a standard window
-title bar instead of the custom one, notifications via the web API, and no
-in-app updater on Linux yet — check the Releases page for new versions.
+title bar instead of the custom one, and notifications via the web API.
 If you prefer zero install, `rascals-web.html` on the same release page is
 the identical app for Firefox/Chromium.
 

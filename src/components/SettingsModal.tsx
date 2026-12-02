@@ -856,7 +856,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
               <Section icon={RefreshCw} title="Updates">
                 <div className="p-1.5">
                   <p className="px-1 text-xs text-rascal-dim">
-                    {appVersion ? `Rascals v${appVersion}` : 'Rascals (browser preview - updater lives in the desktop app)'}
+                    {appVersion ? `Rascals v${appVersion}` : 'Rascals (browser preview - updates arrive by reloading the page)'}
                   </p>
                   <button
                     onClick={() => void checkUpdates()}

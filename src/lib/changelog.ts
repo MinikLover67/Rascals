@@ -12,6 +12,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.2.3',
+    title: 'In-app updates on Linux',
+    items: [
+      { text: 'The Linux app now updates itself. A banner appears when a new version is out; "Install and restart" downloads it (with a progress display) and swaps the app in place. AppImage installs replace themselves without privileges, deb/rpm installs ask for your system password once (that is the OS, not the app).', tag: 'new' },
+      { text: 'Updates are verified: the feed comes over HTTPS from the GitHub releases and each download is checked against its sha512 checksum before anything is installed.', tag: 'new' },
+      { text: 'The same "Check for updates" button now works everywhere — Windows (Tauri) and Linux (Electron) — with a silent once-a-day background check that never interrupts you.', tag: 'improve' },
+    ],
+  },
+  {
     version: '0.2.2',
     title: 'Linux desktop finally does friends, chats and calls',
     items: [

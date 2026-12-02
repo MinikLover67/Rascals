@@ -7,6 +7,7 @@ export default function UpdateBanner() {
   const update = useApp((s) => s.availableUpdate)
   const dismissUpdate = useApp((s) => s.dismissUpdate)
   const [busy, setBusy] = useState(false)
+  const [percent, setPercent] = useState<number | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
   if (!update) return null
@@ -14,7 +15,7 @@ export default function UpdateBanner() {
   async function install() {
     setBusy(true)
     setErr(null)
-    const msg = await installUpdate()
+    const msg = await installUpdate((p) => setPercent(Math.max(0, Math.min(100, Math.round(p)))))
     if (msg !== 'Restarting...') {
       setErr(msg)
       setBusy(false)
@@ -39,7 +40,7 @@ export default function UpdateBanner() {
         disabled={busy}
         className="rounded-md bg-rascal-accent px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
       >
-        {busy ? 'Installing...' : 'Install and restart'}
+        {busy ? (percent != null ? `Downloading ${percent}%...` : 'Downloading...') : 'Install and restart'}
       </button>
     </div>
   )

@@ -1,16 +1,23 @@
 // Electron shell for the Linux desktop build.
 //
 // Why Electron on Linux: the Tauri build renders in WebKitGTK, and no distro
-// ships a WebKitGTK with a working WebRTC backend (see README "Important for
-// Linux desktop") — so the Tauri shell can never do friends, chats or calls.
+// ships a WebKitGTK with a working WebRTC backend (see README "Why Electron
+// on Linux") — so the Tauri shell can never do friends, chats or calls.
 // Chromium has full WebRTC, so this build runs the exact same single-file web
 // app the phones and the browser build use, inside a real Chromium window.
 // The frontend needs no changes: it already ships a web build and degrades
 // gracefully without Tauri APIs (native window frame instead of the custom
 // title bar, Web Notifications instead of the Tauri plugin, no autostart).
+//
+// In-app updates: electron-updater against the GitHub releases (feed file
+// latest-linux.yml, sha512-verified over HTTPS). AppImage installs replace
+// themselves without privileges; deb/rpm installs run dpkg/rpm through
+// sudo/pkexec (the OS asks for the password) — electron-builder bakes the
+// install type into resources/package-type, electron-updater picks the
+// matching strategy automatically.
 'use strict'
 
-const { app, BrowserWindow, protocol, session, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, protocol, session, shell } = require('electron')
 const path = require('node:path')
 const { readFileSync } = require('node:fs')
 
@@ -35,6 +42,39 @@ if (!app.requestSingleInstanceLock()) {
     win.focus()
   })
 
+  /** Wire the updater IPC surface. Only meaningful when packaged: in a bare
+   *  `electron .` dev run there is no app-update.yml and no feed. */
+  function wireUpdater() {
+    const { autoUpdater } = require('electron-updater')
+    autoUpdater.logger = console
+    autoUpdater.autoDownload = false // the user presses "Install and restart"
+    autoUpdater.autoInstallOnAppQuit = false // never surprise with a sudo prompt at quit
+
+    const send = (channel, payload) => {
+      if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+    }
+    autoUpdater.on('download-progress', (p) => send('updater:progress', { percent: p.percent }))
+
+    ipcMain.handle('updater:check', async () => {
+      const result = await autoUpdater.checkForUpdates()
+      if (!result || !result.isUpdateAvailable) return { version: null }
+      const notes = result.updateInfo.releaseNotes
+      const noteText =
+        typeof notes === 'string' ? notes : Array.isArray(notes) ? notes.map((n) => n.note ?? '').join('\n') : ''
+      return { version: result.updateInfo.version, notes: noteText }
+    })
+
+    ipcMain.handle('updater:install', async () => {
+      await autoUpdater.downloadUpdate()
+      // Give the renderer a beat to show "Restarting..." before we quit —
+      // on deb/rpm the OS password prompt takes over from here.
+      send('updater:quit')
+      await new Promise((r) => setTimeout(r, 150))
+      autoUpdater.quitAndInstall(false, true)
+      return 'ok'
+    })
+  }
+
   app.whenReady().then(() => {
     app.setName('Rascals')
 
@@ -51,6 +91,8 @@ if (!app.requestSingleInstanceLock()) {
       })
     })
 
+    if (app.isPackaged) wireUpdater()
+
     win = new BrowserWindow({
       width: 1280,
       height: 800,
@@ -65,6 +107,7 @@ if (!app.requestSingleInstanceLock()) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        preload: path.join(__dirname, 'preload.cjs'),
       },
     })
     win.loadURL('app://rascals/index.html')

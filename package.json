@@ -1,7 +1,7 @@
 {
   "name": "rascals",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,7 @@
     "@tauri-apps/plugin-opener": "^2.5.5",
     "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-updater": "^2.10.3",
+    "electron-updater": "6.8.11",
     "libsodium-wrappers": "^0.8.4",
     "lucide-react": "^1.48.0",
     "qrcode": "^1.5.4",
@@ -50,6 +51,6 @@
     "vitest": "^5.0.1"
   },
   "main": "electron/main.cjs",
-  "description": "Rascals \u2014 private peer-to-peer chat for desktop",
+  "description": "Rascals — private peer-to-peer chat for desktop",
   "author": "Rascals"
 }
