@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { MessageCircle, Plus, Settings2, Upload, UserRound } from 'lucide-react'
+import { MessageCircle, Plus, Settings2, Upload, UserRound, Check, Copy } from 'lucide-react'
 import Avatar from './components/Avatar'
 import AppBackground from './components/AppBackground'
 import ChangelogModal from './components/ChangelogModal'
 import ChatPanel from './components/ChatPanel'
 import CreateServerModal from './components/CreateServerModal'
 import CustomizeModal from './components/CustomizeModal'
-import DitherBackground from './components/DitherBackground'
 import FriendsPanel from './components/FriendsPanel'
 import GroupsPanel from './components/GroupsPanel'
 import IncomingCallModal from './components/IncomingCallModal'
@@ -28,6 +27,7 @@ import { getVoice, startSession, stopSession } from './lib/session'
 import { checkForUpdates } from './lib/updater'
 import { useIsMobile } from './lib/useIsMobile'
 import { pairingKeyFromUrl } from './lib/pairing'
+import { encodeInvite } from './lib/invite'
 import { supportsOsBlur } from './lib/platform'
 import { groupChatKey, useApp } from './store/app'
 
@@ -99,12 +99,11 @@ function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
   if (welcome !== null) {
     return (
       <div className="relative flex flex-1 items-center justify-center overflow-hidden p-8">
-        <DitherBackground />
-        <div className="relative w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel/90 p-8 text-center shadow-panel backdrop-blur-sm">
-          <div className="card-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rascal-accent text-2xl font-bold text-white shadow-lg shadow-rascal-accent/40">
+        <div className="relative w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-8 text-center shadow-panel">
+          <div className="card-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rascal-accent text-2xl font-semibold text-white shadow-panel">
             {welcome.slice(0, 1).toUpperCase()}
           </div>
-          <h1 className="card-pop mt-4 text-xl font-bold">You're in, {welcome}.</h1>
+          <h1 className="card-pop mt-4 text-xl font-semibold">You're in, {welcome}</h1>
           <p className="mt-2 text-sm text-rascal-dim">
             Your identity lives only on this device — nothing to sign up for,
             nobody to hand it over to.
@@ -116,14 +115,13 @@ function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
 
   return (
     <div className="relative flex flex-1 items-center justify-center overflow-hidden p-8">
-      <DitherBackground />
-      <div className="relative w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel/90 p-8 shadow-panel backdrop-blur-sm">
+      <div className="relative w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-8 shadow-panel">
         <div className="mb-4 flex items-center gap-3">
           {/* the mark carries its own dark tile now — no wrapper chip needed */}
           <LogoMark size={48} className="shrink-0" />
           <div>
-            <h1 className="text-2xl font-bold">Welcome to Rascals</h1>
-            <p className="text-xs text-rascal-dim">private p2p chat — no accounts, no servers</p>
+            <h1 className="text-2xl font-semibold">Welcome to Rascals</h1>
+            <p className="text-xs text-rascal-dim">Private P2P chat — no accounts, no servers</p>
           </div>
         </div>
         <p className="text-sm text-rascal-dim">
@@ -133,7 +131,7 @@ function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
         <p className="mt-2 rounded-lg bg-rascal-amber/10 px-3 py-1.5 text-xs text-rascal-amber">
           Beta: still testing, bugs to fix. Report issues on GitHub.
         </p>
-        <label className="mt-6 block text-xs font-semibold uppercase tracking-wider text-rascal-dim">
+        <label className="mt-6 block text-xs text-rascal-dim">
           Display name
         </label>
         <input
@@ -149,7 +147,7 @@ function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
           onClick={create}
           disabled={busy || !name.trim()}
           data-testid="onboard-create"
-          className="mt-4 w-full rounded-xl bg-rascal-accent px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-rascal-accent/30 transition-all duration-150 ease-smooth disabled:opacity-40"
+          className="mt-4 w-full rounded-xl bg-rascal-accent px-3 py-2 text-sm font-semibold text-white shadow-panel transition-colors duration-150 ease-smooth disabled:opacity-40"
         >
           {busy ? 'Creating identity…' : 'Create my identity'}
         </button>
@@ -194,8 +192,8 @@ function MainPanel() {
           <p className="text-base font-semibold text-rascal-text">{server.name}</p>
           <p className="mx-auto mt-2 max-w-md">
             {server.channels.length === 0
-              ? 'No channels yet - add one from the channel list.'
-              : 'Pick a channel on the left to start talking.'}
+              ? 'No channels yet — add one from the channel list'
+              : 'Pick a channel to start talking'}
           </p>
         </div>
       </div>
@@ -203,47 +201,61 @@ function MainPanel() {
   }
 
   return (
-    <div className="relative flex flex-1 items-center justify-center overflow-hidden p-8 text-center text-sm text-rascal-dim">
-      <DitherBackground />
-      <div className="relative">
+    <div className="flex flex-1 items-center justify-center bg-rascal-chat p-8 text-center text-sm text-rascal-dim">
+      <div className="w-full max-w-sm">
         <p className="text-base font-semibold text-rascal-text">
+          {friends.length === 0 ? 'Add a friend' : 'Pick a conversation'}
+        </p>
+        <p className="mx-auto mt-2 max-w-sm leading-relaxed">
           {friends.length === 0
-            ? 'Add a friend to get started.'
-            : 'Pick a conversation on the left.'}
+            ? 'Share your invite code with someone running Rascals. It works across networks, and both of you stay in control of your own data.'
+            : 'Choose a friend or group from the list to start talking.'}
         </p>
-        <p className="mx-auto mt-2 max-w-md">
-          Share your invite code with someone else running Rascals. It works
-          across networks, and you both stay in control of your own data.
-        </p>
-        {friends.length === 0 && <CopyInviteCta />}
+        {friends.length === 0 && <InviteCodeBox />}
       </div>
     </div>
   )
 }
 
-function CopyInviteCta() {
+/** The invite code is the one object worth showing: a code the other person
+ *  pastes to connect. It gets a real code box, not another button. */
+function InviteCodeBox() {
   const identity = useApp((s) => s.identity)
   const [copied, setCopied] = useState(false)
+  if (!identity) return null
+  const code = encodeInvite(identity.userId, identity.name)
   async function copy() {
-    if (!identity) return
-    const { userId, name } = identity
     try {
-      const { encodeInvite } = await import('./lib/invite')
-      await navigator.clipboard.writeText(encodeInvite(userId, name))
+      await navigator.clipboard.writeText(code)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      // clipboard unavailable — code lives in the Friends panel instead
+      // clipboard unavailable — the code can still be selected by hand
     }
   }
-  if (!identity) return null
   return (
-    <button
-      onClick={() => void copy()}
-      className="mx-auto mt-4 block rounded-xl bg-rascal-accent px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-rascal-accent/30 transition-all duration-150 ease-smooth"
-    >
-      {copied ? 'Copied — send it to a friend!' : 'Copy my invite code'}
-    </button>
+    <div className="mx-auto mt-5 w-full max-w-sm">
+      <div className="flex items-center gap-2 rounded-lg border border-rascal-line bg-rascal-side px-3 py-2">
+        <code
+          data-testid="main-invite-code"
+          className="min-w-0 flex-1 truncate font-mono text-xs text-rascal-accent"
+          title={code}
+        >
+          {code}
+        </code>
+        <button
+          onClick={() => void copy()}
+          aria-label="Copy invite code"
+          title={copied ? 'Copied' : 'Copy invite code'}
+          className="shrink-0 rounded-md p-1.5 text-rascal-dim transition-colors hover:bg-rascal-bg hover:text-rascal-text"
+        >
+          {copied ? <Check size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-rascal-dim">
+        Paste this code into their Rascals, or scan the QR in Settings → Connection
+      </p>
+    </div>
   )
 }
 
@@ -265,9 +277,9 @@ function Rail() {
         <button
           onClick={() => selectServer(null)}
           title="Home - friends and groups"
-          className={`flex h-11 w-11 items-center justify-center text-lg font-bold ${
-            selectedServer === null ? 'rounded-2xl bg-rascal-accent text-white shadow-lg shadow-rascal-accent/40' : 'rounded-full rail-chip'
-          } transition-all duration-150 ease-smooth`}
+          className={`flex h-11 w-11 items-center justify-center text-lg font-semibold ${
+            selectedServer === null ? 'rounded-2xl bg-rascal-accent text-white shadow-panel' : 'rounded-full rail-chip'
+          } transition-colors duration-150 ease-smooth`}
         >
           R
         </button>
@@ -277,11 +289,11 @@ function Rail() {
             key={s.id}
             onClick={() => selectServer(s.id)}
             title={s.name}
-            className={`flex h-11 w-11 items-center justify-center text-sm font-bold ${
+            className={`flex h-11 w-11 items-center justify-center text-sm font-semibold ${
               selectedServer === s.id
-                ? 'rounded-2xl bg-rascal-accent text-white shadow-lg shadow-rascal-accent/40'
+                ? 'rounded-2xl bg-rascal-accent text-white shadow-panel'
                 : 'rounded-full rail-chip'
-          } transition-all duration-150 ease-smooth`}
+          } transition-colors duration-150 ease-smooth`}
           >
             {s.name.slice(0, 2).toUpperCase()}
           </button>
@@ -623,7 +635,7 @@ export default function App() {
         </div>
       )}
       {dropHint && (
-        <div className="absolute bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold shadow-xl">
+        <div className="absolute bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold shadow-panel">
           Open a chat first — then drop files anywhere to send them
         </div>
       )}
@@ -737,7 +749,7 @@ export default function App() {
           {pcArmed && (
             <div
               data-testid="pair-available-banner"
-              className="absolute left-1/2 top-4 z-50 -translate-x-1/2 rounded-xl border border-rascal-line bg-rascal-panel px-4 py-2 text-center text-xs font-semibold text-rascal-text shadow-xl"
+              className="absolute left-1/2 top-4 z-50 -translate-x-1/2 rounded-xl border border-rascal-line bg-rascal-panel px-4 py-2 text-center text-xs font-semibold text-rascal-text shadow-panel"
             >
               Your computer is ready to pair — scan the QR on the PC screen.
             </div>
@@ -840,7 +852,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
     <div className="flex flex-1 items-center justify-center p-6">
       <div className="card-pop w-full max-w-sm p-6 text-center">
         <LogoMark className="mx-auto" />
-        <h1 className="mt-3 text-lg font-bold">
+        <h1 className="mt-3 text-lg font-semibold">
           {hasIdentity ? 'Replace this phone’s account?' : 'Pair with your computer'}
         </h1>
         <p className="mt-2 text-sm text-rascal-dim">
@@ -853,7 +865,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
             <button
               data-testid="pair-receive-button"
               onClick={() => void receive()}
-              className="mt-5 w-full rounded-xl bg-rascal-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rascal-accent/30 transition-all duration-150 ease-smooth hover:brightness-110"
+              className="mt-5 w-full rounded-xl bg-rascal-accent px-4 py-2.5 text-sm font-semibold text-white shadow-panel transition-colors duration-150 ease-smooth hover:brightness-110"
             >
               {hasIdentity ? 'Use my computer’s account' : 'Receive from my computer'}
             </button>
@@ -863,7 +875,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
                 void import('./lib/pairing').then(({ clearPairingHash }) => clearPairingHash())
                 window.location.reload()
               }}
-              className="mt-2 w-full rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-rascal-text transition-all duration-150 ease-smooth hover:bg-white/15"
+              className="mt-2 w-full rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-rascal-text transition-colors duration-150 ease-smooth hover:bg-white/15"
             >
               {hasIdentity ? 'Keep this phone’s account' : 'Set up as new on this phone'}
             </button>
@@ -908,7 +920,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
           <div className="mt-5">
             <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
               <div
-                className="h-full rounded-full bg-rascal-accent transition-all duration-200"
+                className="h-full rounded-full bg-rascal-accent transition-colors duration-200"
                 style={{ width: `${Math.round(progress * 100)}%` }}
               />
             </div>
@@ -922,10 +934,10 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
         )}
         {phase === 'celebrate' && (
           <div className="mt-5">
-            <div className="card-pop mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rascal-accent text-2xl font-bold text-white shadow-lg shadow-rascal-accent/40">
+            <div className="card-pop mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rascal-accent text-2xl font-semibold text-white shadow-panel">
               {(welcome || '✓').slice(0, 1).toUpperCase()}
             </div>
-            <p className="card-pop mt-3 text-base font-bold">
+            <p className="card-pop mt-3 text-base font-semibold">
               {welcome ? `You're all set, ${welcome}.` : 'Account received!'}
             </p>
             <p className="mt-1 text-xs text-rascal-dim">Opening your account…</p>

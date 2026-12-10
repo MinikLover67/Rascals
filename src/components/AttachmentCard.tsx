@@ -120,7 +120,7 @@ export default function AttachmentCard({
       )}
       {!isImage && !isVoice && (
         <div className="flex items-center gap-2 rounded-lg bg-black/20 px-2.5 py-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/10 text-xs font-bold">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/10 text-xs font-semibold">
             {file.name.includes('.')
               ? file.name.slice(file.name.lastIndexOf('.') + 1, file.name.lastIndexOf('.') + 4).toUpperCase()
               : 'FILE'}

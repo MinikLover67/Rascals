@@ -22,10 +22,7 @@ const isDesktopApp =
 function useBakedWallpaper(bgImage: string | null, bgBlur: number): string | null {
   const [baked, setBaked] = useState<string | null>(null)
   useEffect(() => {
-    if (!bgImage) {
-      setBaked(null)
-      return
-    }
+    if (!bgImage) return
     let cancelled = false
     bakeWallpaper(bgImage, bgBlur)
       .then((url) => {
@@ -39,7 +36,9 @@ function useBakedWallpaper(bgImage: string | null, bgBlur: number): string | nul
       cancelled = true
     }
   }, [bgImage, bgBlur])
-  return baked
+  // Derive visibility from the source: a cleared image must never leave a
+  // stale baked frame behind.
+  return bgImage ? baked : null
 }
 
 export default function AppBackground() {

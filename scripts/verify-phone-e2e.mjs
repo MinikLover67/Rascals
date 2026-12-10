@@ -2,7 +2,6 @@
 // what the desktop's built-in server does) and drive the real phone flow at
 // 375x667: onboarding, seeded chat, send, wallpaper image (baked blur —
 // no fullscreen CSS filter), settings. Screenshots to /tmp/phone-e2e/.
-import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'

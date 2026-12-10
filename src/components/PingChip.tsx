@@ -9,15 +9,10 @@
 // The dot is always visible (so you can see connection health at a glance);
 // the numeric value rides the hover tooltip + expands on hover.
 
+import { useEffect, useState } from 'react'
 import { fmtPing, pingQuality, PING_STALE_MS } from '../lib/ping'
+import { PING_COLORS } from '../lib/pingColors'
 import { useApp } from '../store/app'
-
-export const PING_COLORS: Record<string, string> = {
-  good: 'bg-rascal-green',
-  ok: 'bg-rascal-amber',
-  bad: 'bg-rascal-red',
-  none: 'bg-rascal-dim/40',
-}
 
 /** Quality label used in tooltips (Discord wording). */
 function qualityLabel(q: 'good' | 'ok' | 'bad' | 'none'): string {
@@ -40,7 +35,14 @@ export default function PingChip({
 }) {
   const sample = useApp((s) => s.peerPings[friendId])
   const online = useApp((s) => s.friends.some((f) => f.userId === friendId && f.online))
-  const stale = !sample || Date.now() - sample.ts > PING_STALE_MS
+  // A ticking clock, not Date.now() during render — samples go stale without
+  // a re-render, so the chip needs a timer to notice.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const stale = !sample || now - sample.ts > PING_STALE_MS
   const ms = stale ? null : (sample?.ms ?? null)
   const q = pingQuality(online ? ms : null)
   const color = PING_COLORS[q]

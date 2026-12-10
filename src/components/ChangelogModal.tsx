@@ -1,6 +1,6 @@
 // One-time what's-new modal after an update. Lucide icons, no emoji.
 // Opens only when the running version differs from the last seen one.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check, Sparkles, Wrench, Zap, X, type LucideIcon } from 'lucide-react'
 import { CHANGELOG, markChangelogSeen, shouldShowChangelog } from '../lib/changelog'
 
@@ -11,12 +11,8 @@ const TAG_STYLE: Record<string, { icon: LucideIcon; cls: string; label: string }
 }
 
 export default function ChangelogModal({ appVersion }: { appVersion: string }) {
-  const [open, setOpen] = useState(false)
-
   // Decide once at mount — a version change mid-session never re-pops it.
-  useEffect(() => {
-    if (shouldShowChangelog(appVersion)) setOpen(true)
-  }, [appVersion])
+  const [open, setOpen] = useState(() => shouldShowChangelog(appVersion))
 
   function close() {
     markChangelogSeen(appVersion)
@@ -41,7 +37,7 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-rascal-line px-5 py-3">
           <Sparkles size={16} className="text-rascal-accent" />
-          <h2 className="text-base font-bold">What's new</h2>
+          <h2 className="text-base font-semibold">What's new</h2>
           <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-rascal-dim">
             v{appVersion}
           </span>
@@ -58,7 +54,7 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 scroll-thin">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold">v{entry.version}</h3>
+              <h3 className="text-sm font-semibold">v{entry.version}</h3>
               <span className="text-xs font-normal text-rascal-dim">{entry.title}</span>
             </div>
             <ul className="mt-1.5 space-y-1">
@@ -68,7 +64,7 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
                   <li key={it.text} className="flex items-start gap-2 rounded-lg px-1 py-1 text-sm">
                     <st.icon size={14} className={`mt-0.5 shrink-0 ${st.cls}`} />
                     <span className="flex-1 leading-relaxed">{it.text}</span>
-                    <span className={`mt-0.5 shrink-0 text-[10px] uppercase tracking-wide ${st.cls}`}>{st.label}</span>
+                    <span className={`mt-0.5 shrink-0 text-[10px] ${st.cls}`}>{st.label}</span>
                   </li>
                 )
               })}

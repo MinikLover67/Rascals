@@ -3,9 +3,14 @@ import { inkOn, inkOnGradient } from './color'
 
 describe('inkOn', () => {
   it('keeps white ink on dark and classic mid-tone accents', () => {
-    expect(inkOn('#7c6cff')).toBe('rgb(255, 255, 255)')
     expect(inkOn('#08080a')).toBe('rgb(255, 255, 255)')
-    expect(inkOn('#ff5d5d')).toBe('rgb(255, 255, 255)')
+    expect(inkOn('#1c1c1a')).toBe('rgb(255, 255, 255)')
+  })
+
+  it('flips the brand violet to dark ink for 4.5:1 contrast', () => {
+    // White on #7c6cff is 3.9:1 (fails for small text); dark ink is 4.8:1.
+    expect(inkOn('#7c6cff')).toBe('rgb(17, 16, 20)')
+    expect(inkOn('#7a4ff0')).toBe('rgb(255, 255, 255)')
   })
 
   it('flips to dark ink on bright backgrounds (white accent case)', () => {
@@ -31,6 +36,6 @@ describe('inkOn', () => {
     expect(inkOnGradient('#111111', '#ffffff')).toBe('rgb(17, 16, 20)')
     expect(inkOnGradient('#ffffff', '#111111')).toBe('rgb(17, 16, 20)')
     expect(inkOnGradient('#ffffff', '#ffffff')).toBe('rgb(17, 16, 20)')
-    expect(inkOnGradient('#7c6cff', '#a78bfa')).toBe('rgb(255, 255, 255)')
+    expect(inkOnGradient('#7c6cff', '#a78bfa')).toBe('rgb(17, 16, 20)')
   })
 })

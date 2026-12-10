@@ -54,9 +54,9 @@ export default function Toasts() {
         <button
           key={t.id}
           onClick={() => open(t)}
-          className="pointer-events-auto rounded-xl border border-rascal-line bg-rascal-panel p-3 text-left shadow-xl hover:border-rascal-accent"
+          className="pointer-events-auto rounded-xl border border-rascal-line bg-rascal-panel p-3 text-left shadow-panel hover:border-rascal-accent"
         >
-          <div className="truncate text-xs font-bold">{t.title}</div>
+          <div className="truncate text-xs font-semibold">{t.title}</div>
           <div className="mt-0.5 line-clamp-2 break-words text-xs text-rascal-dim">{t.body}</div>
         </button>
       ))}

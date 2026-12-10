@@ -49,3 +49,10 @@ electron-dist/
 # crash dumps from local xvfb smoke tests
 core
 core.*
+
+# local test and build artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+local-build/

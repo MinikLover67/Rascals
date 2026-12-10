@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   AlignLeft,
   CircleUser,
@@ -81,14 +81,6 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
       glow: !!cur?.glow,
     }
   })
-  // Re-seed when the draft's style changes (e.g. preset → edit custom again).
-  useEffect(() => {
-    if (typeof draft.nameStyle === 'string' && draft.nameStyle.startsWith('custom:')) {
-      const cur = decodeCustomNameStyle(draft.nameStyle)
-      if (cur) setCustom({ from: cur.from, to: cur.to, glow: !!cur.glow })
-    }
-  }, [draft.nameStyle])
-
   function applyCustom() {
     const id = encodeCustomNameStyle({
       from: custom.from,
@@ -199,7 +191,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
         {/* Vertical nav rail — same pattern as the settings modal */}
         <nav className="flex flex-col border-b border-rascal-line p-3 md:border-b-0 md:border-r">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold">Customize profile</h2>
+            <h2 className="text-base font-semibold">Customize profile</h2>
             <button onClick={handleClose} className="rounded-md p-1.5 text-rascal-dim hover:bg-white/5" aria-label="Close customize"><X size={16} /></button>
           </div>
           <div className="mt-3 flex flex-wrap gap-1 md:flex-col md:gap-0.5">
@@ -212,7 +204,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
                   aria-pressed={active}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors ${
                     active
-                      ? 'bg-rascal-accent font-semibold shadow-lg shadow-rascal-accent/25'
+                      ? 'bg-rascal-accent font-semibold shadow-panel'
                       : 'text-rascal-dim hover:bg-white/5 hover:text-rascal-text'
                   }`}
                 >
@@ -236,7 +228,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
                 <Avatar url={avatarUrl} name={identity?.name ?? '?'} size={52} />
               </span>
               <div className="min-w-0">
-                <StyledName name={identity?.name ?? '?'} styleId={draft.nameStyle} className="truncate text-base font-bold" />
+                <StyledName name={identity?.name ?? '?'} styleId={draft.nameStyle} className="truncate text-base font-semibold" />
                 <div className="text-[10px] opacity-75">Live preview — friends see this look</div>
               </div>
             </div>
@@ -245,7 +237,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
           <div className="min-h-0 flex-1 p-4">
             {tab === 'bio' && (
               <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">About you</div>
+                <div className="text-xs text-rascal-dim">About you</div>
                 <textarea
                   value={draft.bio}
                   onChange={(e) => setDraft((d) => ({ ...d, bio: e.target.value.slice(0, 200) }))}
@@ -262,7 +254,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
 
             {tab === 'avatar' && (
               <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">Avatar (GIFs animate)</div>
+                <div className="text-xs text-rascal-dim">Avatar (GIFs animate)</div>
                 <div className="flex gap-2">
                   <input ref={avatarRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => void onAvatarFile(e.target.files)} />
                   <button onClick={() => avatarRef.current?.click()} disabled={busy} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15 disabled:opacity-40"><Upload size={13} /> Upload avatar</button>
@@ -281,7 +273,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
 
             {tab === 'banner' && (
               <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">Banner presets</div>
+                <div className="text-xs text-rascal-dim">Banner presets</div>
                 <div className="grid grid-cols-6 gap-1.5">
                   {BANNER_PRESETS.map((p) => (
                     <button key={p.id} onClick={() => setDraft((d) => ({ ...d, banner: { kind: 'gradient', value: p.css } }))} title={p.label} className={`h-9 rounded-lg border-2 ${draft.banner?.kind === 'gradient' && draft.banner.value === p.css ? 'border-rascal-accent' : 'border-transparent hover:border-rascal-dim'}`} style={{ background: p.css }} />
@@ -335,17 +327,17 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
 
             {tab === 'name' && (
               <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">Built-in styles</div>
+                <div className="text-xs text-rascal-dim">Built-in styles</div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {NAME_STYLES.map((s) => (
-                    <button key={s.id} onClick={() => setDraft((d) => ({ ...d, nameStyle: s.id }))} title={s.label} className={`rounded-lg border px-2 py-2 text-sm font-bold ${draft.nameStyle === s.id ? 'border-rascal-accent bg-rascal-accent/15' : 'border-rascal-line hover:border-rascal-dim'}`}>
+                    <button key={s.id} onClick={() => setDraft((d) => ({ ...d, nameStyle: s.id }))} title={s.label} className={`rounded-lg border px-2 py-2 text-sm font-semibold ${draft.nameStyle === s.id ? 'border-rascal-accent bg-rascal-accent/15' : 'border-rascal-line hover:border-rascal-dim'}`}>
                       <span style={nameStyleProps(s.id)}>Aa</span>
                       <span className="mt-1 block text-[10px] font-normal text-rascal-dim">{s.label}</span>
                     </button>
                   ))}
                 </div>
 
-                <div className="mt-2 text-xs font-semibold uppercase tracking-wider text-rascal-dim">Custom style</div>
+                <div className="mt-2 text-xs text-rascal-dim">Custom style</div>
                 <div className="rounded-xl border border-rascal-line p-3 space-y-3">
                   <div className="flex items-center gap-3">
                     <ColorPicker value={custom.from} onChange={(hex) => setCustom((c) => ({ ...c, from: hex }))} label="Gradient start" compact />
@@ -356,7 +348,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
                     </label>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span style={customPreviewStyle} className="text-lg font-bold">Aa preview</span>
+                    <span style={customPreviewStyle} className="text-lg font-semibold">Aa preview</span>
                     <button onClick={applyCustom} className="rounded-lg bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white">Use custom style</button>
                   </div>
                 </div>

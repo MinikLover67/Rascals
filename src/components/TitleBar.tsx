@@ -45,17 +45,14 @@ export default function TitleBar() {
       className="flex h-9 shrink-0 items-stretch justify-between border-b border-rascal-line bg-rascal-rail pl-3"
     >
       {/* rail is dark (dark theme) or purple (light theme) — white reads on both */}
-      <div className="flex min-w-0 items-center gap-2 overflow-hidden text-xs font-semibold tracking-wide text-white">
+      <div className="flex min-w-0 items-center gap-2 overflow-hidden text-xs font-semibold text-rascal-text">
         <LogoMark size={18} className="shrink-0" />
         <span className="shrink-0">Rascals</span>
-        <span className="rail-chip hidden shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] min-[420px]:inline">
-          P2P · Phase 0
-        </span>
         <span
           title="Rascals is in beta: still testing, bugs to fix. Report issues on GitHub."
-          className="rail-chip rounded px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.14em]"
+          className="rail-chip hidden shrink-0 rounded px-1.5 py-0.5 text-[10px] min-[420px]:inline"
         >
-          BETA
+          Beta
         </span>
       </div>
       {isDesktopApp && (

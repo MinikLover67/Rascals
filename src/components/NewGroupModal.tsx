@@ -42,12 +42,12 @@ export default function NewGroupModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold">New encrypted group</h2>
+          <h2 className="text-base font-semibold">New encrypted group</h2>
           <button onClick={onClose} className="rounded px-2 py-1 text-rascal-dim hover:text-rascal-text">
             Close
           </button>
         </div>
-        <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-rascal-dim">
+        <label className="mt-4 block text-xs text-rascal-dim">
           Group name
         </label>
         <input
@@ -57,7 +57,7 @@ export default function NewGroupModal({
           autoFocus
           className="mt-2 w-full rounded-lg border border-rascal-line bg-rascal-bg px-3 py-2 text-sm outline-none focus:border-rascal-accent"
         />
-        <div className="mt-4 text-xs font-semibold uppercase tracking-wider text-rascal-dim">
+        <div className="mt-4 text-xs text-rascal-dim">
           Invite friends ({picked.length} picked)
         </div>
         {friends.length === 0 && (

@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
-/* Montserrat (OFL) — variable font, one file covers weights 100–900. */
+/* Rascals design tokens — paper and ink.
+   Dark is the default (data-theme="dark"); light overrides below.
+   The palette comes from the approved frontend prototype. */
+
 @font-face {
   font-family: "Montserrat";
   src: url("./assets/fonts/Montserrat-Variable.ttf") format("truetype-variations");
@@ -17,71 +20,54 @@
 }
 
 @theme {
-  --font-sans: "Montserrat", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", "Montserrat", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
 
-  --color-rascal-bg: #08080a;
-  --color-rascal-panel: #101014;
-  --color-rascal-rail: #000000;
-  --color-rascal-line: #232329;
-  --color-rascal-text: #e8e9ee;
-  --color-rascal-dim: #9ba1ad;
+  /* One tinted neutral ramp, three text roles, one accent. */
+  --color-rascal-bg: #141413;
+  --color-rascal-panel: #242422;
+  --color-rascal-side: #1f1e1c;
+  --color-rascal-chat: #242422;
+  --color-rascal-rail: #1c1c1a;
+  --color-rascal-line: #3a3936;
+  --color-rascal-text: #f2f0eb;
+  --color-rascal-dim: #a8a49c;
+  --color-rascal-muted: #6b6862;
   --color-rascal-accent: #7c6cff;
-  --color-rascal-green: #3ddc84;
-  --color-rascal-amber: #ffb224;
-  --color-rascal-red: #ff5d5d;
+  --color-rascal-accent-soft: #262044;
+  --color-rascal-green: #8ea874;
+  --color-rascal-amber: #c99a4b;
+  --color-rascal-red: #d97757;
 
-  /* Motion: one eased curve for every interactive surface — no snap, no
-     springy overshoot. Stable across hover/focus/state changes. */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Elevation: a 1px top highlight + soft ambient drop. Reads as "lifted"
-     without gradient/glassmorphism slop. */
-  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.04),
-    0 12px 32px -16px rgb(0 0 0 / 0.7);
-  --shadow-raised: 0 1px 0 0 rgb(255 255 255 / 0.06),
-    0 20px 48px -20px rgb(0 0 0 / 0.8);
+  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.04), 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  /* Neutralize generic Tailwind elevation so no component glows by default. */
+  --shadow-lg: var(--shadow-panel);
+  --shadow-xl: var(--shadow-panel);
 }
 
-/* Light theme: same tokens, new values. Applied via data-theme on <html>. */
 [data-theme='light'] {
-  /* light purple + white: soft lilac surfaces, white panels. The rail (top
-     bar + side nav) follows the accent color — deepened with black so white
-     rail text/chips stay readable on any accent (violet, rose, mint...). */
-  --color-rascal-bg: #f3f0fc;
+  --color-rascal-bg: #faf9f5;
   --color-rascal-panel: #ffffff;
-  --color-rascal-rail: color-mix(in srgb, var(--color-rascal-accent) 55%, #000);
-  --color-rascal-line: #e3dcf7;
-  --color-rascal-text: #241b3a;
-  /* Muted text on white must stay readable at 10-11px sizes: 5.8:1 here. */
-  --color-rascal-dim: #574b7a;
+  --color-rascal-side: #f5f4ef;
+  --color-rascal-chat: #ffffff;
+  --color-rascal-rail: #f0efe9;
+  --color-rascal-line: #dcd9cf;
+  --color-rascal-text: #141413;
+  --color-rascal-dim: #6b6578;
+  --color-rascal-muted: #b0aea5;
   --color-rascal-accent: #7a4ff0;
-  --color-rascal-green: #16a05a;
-  --color-rascal-amber: #a86a00;
-  --color-rascal-red: #d64550;
+  --color-rascal-accent-soft: #ece5ff;
+  --color-rascal-green: #5b7a43;
+  --color-rascal-amber: #9a6b12;
+  --color-rascal-red: #b54a3a;
+  --shadow-panel: 0 1px 0 0 rgb(0 0 0 / 0.02), 0 10px 28px -18px rgb(0 0 0 / 0.35);
 }
 
-/* Chips that sit ON the rail (home/server buttons): always white-tinted,
-   both themes — the light-theme bg-white/* override below must not turn
-   them into dark blobs on the purple rail. */
-.rail-chip {
-  background-color: rgb(255 255 255 / 0.16);
-  color: rgb(255 255 255 / 0.75);
-}
-.rail-chip:hover {
-  background-color: rgb(255 255 255 / 0.24);
-  color: #fff;
-}
-
-/* Logo mark tile: README hero look (near-black tile, white glyph) in dark
-   theme. Light theme swaps the black tile for the accent color — a black
-   blob reads wrong on the lilac rail / white cards (user call), and an
-   accent tile means a custom accent recolors the mark live. */
 :root {
-  --mark-tile-a: #16161c;
-  --mark-tile-b: #0a0a0e;
+  --accent-ink: #141413;
 }
 [data-theme='light'] {
-  --mark-tile-a: color-mix(in srgb, var(--color-rascal-accent) 78%, white);
-  --mark-tile-b: var(--color-rascal-accent);
+  --accent-ink: #ffffff;
 }
 
 html,
@@ -97,108 +83,40 @@ body,
   color-scheme: light;
 }
 
-/* Light theme: white translucent surfaces/hover states become dark ones.
-   Ghost buttons use text-rascal-text (themed), but bg-white/* utilities are
-   hard-coded translucent white — invisible on light backgrounds without this. */
-[data-theme='light'] .hover\:bg-white\/5:hover {
-  background-color: rgb(0 0 0 / 0.05);
+/* Chips sitting on the rail need ink that reads on both rail colours. */
+.rail-chip {
+  background-color: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.78);
 }
-[data-theme='light'] .hover\:bg-white\/10:hover {
-  background-color: rgb(0 0 0 / 0.07);
+.rail-chip:hover {
+  background-color: rgb(255 255 255 / 0.2);
+  color: #fff;
 }
-[data-theme='light'] .hover\:bg-white\/15:hover {
-  background-color: rgb(0 0 0 / 0.09);
+[data-theme='light'] .rail-chip {
+  background-color: rgb(20 19 19 / 0.06);
+  color: var(--color-rascal-dim);
 }
-[data-theme='light'] .hover\:bg-white\/20:hover {
-  background-color: rgb(0 0 0 / 0.12);
-}
-[data-theme='light'] .hover\:bg-white\/\[0\.03\]:hover {
-  background-color: rgb(0 0 0 / 0.04);
-}
-[data-theme='light'] .hover\:bg-white\/25:hover {
-  background-color: rgb(0 0 0 / 0.14);
-}
-[data-theme='light'] .bg-white\/60 {
-  background-color: rgb(0 0 0 / 0.35);
-}
-/* Accent-tinted chips wash out on white panels — deepen them in light mode. */
-[data-theme='light'] .bg-rascal-accent\/10 {
-  background-color: rgb(122 79 240 / 0.14);
-}
-[data-theme='light'] .bg-rascal-accent\/15 {
-  background-color: rgb(122 79 240 / 0.18);
-}
-[data-theme='light'] .bg-white\/5 {
-  background-color: rgb(0 0 0 / 0.05);
-}
-[data-theme='light'] .bg-white\/10 {
-  background-color: rgb(0 0 0 / 0.07);
-}
-[data-theme='light'] .bg-white\/15 {
-  background-color: rgb(0 0 0 / 0.09);
-}
-[data-theme='light'] .bg-white\/20 {
-  background-color: rgb(0 0 0 / 0.12);
-}
-[data-theme='light'] .bg-white\/\[0\.03\] {
-  background-color: rgb(0 0 0 / 0.04);
-}
-[data-theme='light'] .bg-white\/\[0\.06\] {
-  background-color: rgb(0 0 0 / 0.06);
-}
-/* Black overlays read far heavier on light surfaces — lighten them. */
-[data-theme='light'] .bg-black\/20 {
-  background-color: rgb(0 0 0 / 0.08);
-}
-[data-theme='light'] .bg-black\/25 {
-  background-color: rgb(0 0 0 / 0.1);
-}
-[data-theme='light'] .bg-black\/30 {
-  background-color: rgb(0 0 0 / 0.12);
-}
-/* Error reds tuned for dark surfaces wash out on light ones. */
-[data-theme='light'] .text-red-300,
-[data-theme='light'] .text-red-400 {
-  color: var(--color-rascal-red);
+[data-theme='light'] .rail-chip:hover {
+  background-color: rgb(20 19 19 / 0.11);
+  color: var(--color-rascal-text);
 }
 
-/* Accent-filled buttons pick their ink from --accent-ink (set alongside
-   --color-rascal-accent in App.tsx) so a white/pale custom accent flips to
-   dark text instead of swallowing the label. */
+/* The title bar shares the rail surface, so its white ink flips in light mode. */
+[data-theme='light'] [data-tauri-drag-region] {
+  color: var(--color-rascal-text);
+}
+
+/* Logo mark tile: flat, no gradient. The mark carries the product's shape,
+   the tile stays quiet so it never competes with the content. */
 :root {
-  --accent-ink: #ffffff;
+  --mark-tile-a: #242422;
+  --mark-tile-b: #141413;
+  --mark-ink: #ffffff;
 }
-button.bg-rascal-accent {
-  color: var(--accent-ink);
-}
-
-/* Small entrance for the profile card: one restrained pop, no bounce. */
-@keyframes card-pop {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.card-pop {
-  animation: card-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .card-pop {
-    animation: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
+[data-theme='light'] {
+  --mark-tile-a: #f0efe9;
+  --mark-tile-b: #e8e6dc;
+  --mark-ink: #141413;
 }
 
 body {
@@ -206,8 +124,13 @@ body {
   background: var(--color-rascal-bg);
   color: var(--color-rascal-text);
   font-family: var(--font-sans);
-  letter-spacing: 0.01em;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 /* Tauri custom-window drag region */
@@ -218,16 +141,14 @@ body {
   -webkit-app-region: no-drag;
 }
 
-/* Message links: accent elsewhere, white inside your own bubbles where
-   the accent background would swallow an accent link. Visited matches
-   unvisited so clicked links never turn browser-purple. */
+/* Message links: accent here, white inside your own bubbles. */
 .msg-body a,
 .msg-body a:visited {
   color: var(--color-rascal-accent);
 }
 .msg-body.msg-mine a,
 .msg-body.msg-mine a:visited {
-  color: #fff;
+  color: inherit;
 }
 
 .scroll-thin::-webkit-scrollbar {
@@ -238,88 +159,59 @@ body {
   background: transparent;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: #33333c;
+  background: var(--color-rascal-line);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 .scroll-thin::-webkit-scrollbar-thumb:hover {
-  background: #44444f;
+  background: var(--color-rascal-dim);
   background-clip: padding-box;
 }
-/* Light theme: a dark thumb on white reads heavy — use an ink-tinted one. */
-[data-theme='light'] .scroll-thin::-webkit-scrollbar-thumb {
-  background: rgb(36 27 58 / 0.22);
-  background-clip: padding-box;
-}
-[data-theme='light'] .scroll-thin::-webkit-scrollbar-thumb:hover {
-  background: rgb(36 27 58 / 0.34);
-  background-clip: padding-box;
-}
-/* Firefox: keep parity with the thin webkit thumb. */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: #33333c transparent;
-}
-[data-theme='light'] .scroll-thin {
-  scrollbar-color: rgb(36 27 58 / 0.22) transparent;
+  scrollbar-color: var(--color-rascal-line) transparent;
 }
 
-/* ── Glass mode (acrylic / image backgrounds) ─────────────────────────
-   When a background mode is active, panels turn translucent so the
-   AppBackground layer shows through. The layer itself is pre-blurred
-   (filter on the background, not backdrop-filter here): backdrop-filter
-   would make every panel a containing block for position:fixed and
-   collapse the modals that mount inside rail/sidebar. */
-[data-bg-glass='1'] .bg-rascal-panel {
-  background-color: color-mix(in srgb, var(--color-rascal-panel) 72%, transparent);
+/* Neutral elevation: no accent-tinted glow anywhere. */
+.shadow-panel {
+  box-shadow: var(--shadow-panel);
 }
-[data-bg-glass='1'] .bg-rascal-rail {
-  background-color: color-mix(in srgb, var(--color-rascal-rail) 66%, transparent);
-}
-[data-bg-glass='1'] .bg-rascal-bg\/50 {
-  background-color: color-mix(in srgb, var(--color-rascal-bg) 55%, transparent);
-}
-/* Modals float above the glass look and must stay readable: near-opaque. */
-[data-bg-glass='1'] .fixed.z-50 .bg-rascal-panel {
-  background-color: color-mix(in srgb, var(--color-rascal-panel) 94%, transparent);
+[class*="shadow-rascal-accent"] {
+  --tw-shadow-colored: var(--shadow-panel);
+  box-shadow: var(--shadow-panel);
 }
 
-/* True acrylic (desktop app): Windows blurs whatever is behind the window,
-   so the page itself stays fully clear — no tint, no dim layer. Panels are
-   lighter than in the fallback modes so the desktop actually shows through
-   while ink stays readable. */
-html[data-bg-acrylic='1'] body,
-html[data-bg-acrylic='1'] #root,
-html[data-bg-acrylic='1'] #root > .bg-rascal-bg {
-  background: transparent;
-}
-html[data-bg-acrylic='1'] .bg-rascal-panel {
-  background-color: color-mix(in srgb, var(--color-rascal-panel) 52%, transparent);
-}
-html[data-bg-acrylic='1'] .bg-rascal-rail {
-  background-color: color-mix(in srgb, var(--color-rascal-rail) 46%, transparent);
+/* Accent-filled buttons pick their ink from --accent-ink so a light accent
+   gets dark text and a dark accent gets white text. */
+button.bg-rascal-accent {
+  color: var(--accent-ink);
 }
 
-/* ── Polish: typography, selection, focus, motion ─────────────────────
-   Tasteful defaults that apply everywhere without touching components.
-   No gradients, no glassmorphism — just crispness and intent. */
-body {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+/* One restrained entrance, no bounce. */
+@keyframes card-pop {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.card-pop {
+  animation: card-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Accent-tinted text selection in both themes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Selection and keyboard focus. */
 ::selection {
-  background: color-mix(in srgb, var(--color-rascal-accent) 30%, transparent);
+  background: var(--color-rascal-accent-soft);
   color: var(--color-rascal-text);
 }
-
-/* Visible keyboard focus only (mouse clicks stay clean). Inherited radius
-   keeps the ring hugging each control's shape. Inputs keep their border
-   focus; this targets actionable controls. */
 button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible,
@@ -329,8 +221,98 @@ a:focus-visible,
   border-radius: inherit;
 }
 
-@keyframes rascalNameShift {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 100% 50%; }
+/* Glass modes remain opt-in from Settings → Appearance. */
+[data-bg-glass='1'] .bg-rascal-panel {
+  background-color: color-mix(in srgb, var(--color-rascal-panel) 80%, transparent);
 }
-.rascal-name-anim { background-size: 200% 200%; }
+[data-bg-glass='1'] .bg-rascal-rail {
+  background-color: color-mix(in srgb, var(--color-rascal-rail) 80%, transparent);
+}
+[data-bg-glass='1'] .bg-rascal-bg\/50 {
+  background-color: color-mix(in srgb, var(--color-rascal-bg) 60%, transparent);
+}
+[data-bg-glass='1'] .fixed.z-50 .bg-rascal-panel {
+  background-color: color-mix(in srgb, var(--color-rascal-panel) 96%, transparent);
+}
+html[data-bg-acrylic='1'] body,
+html[data-bg-acrylic='1'] #root,
+html[data-bg-acrylic='1'] #root > .bg-rascal-bg {
+  background: transparent;
+}
+html[data-bg-acrylic='1'] .bg-rascal-panel {
+  background-color: color-mix(in srgb, var(--color-rascal-panel) 62%, transparent);
+}
+html[data-bg-acrylic='1'] .bg-rascal-rail {
+  background-color: color-mix(in srgb, var(--color-rascal-rail) 58%, transparent);
+}
+
+/* Quiet, consistent copy. */
+.uppercase-tracked {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ── Light theme: translucent white surfaces vanish on light panels ───────
+   Swap them for translucent ink so hover states, quoted replies and quiet
+   chips stay visible in both themes. */
+[data-theme='light'] .bg-white\/5 {
+  background-color: rgb(20 19 19 / 0.05);
+}
+[data-theme='light'] .bg-white\/10 {
+  background-color: rgb(20 19 19 / 0.08);
+}
+[data-theme='light'] .bg-white\/15 {
+  background-color: rgb(20 19 19 / 0.1);
+}
+[data-theme='light'] .bg-white\/20 {
+  background-color: rgb(20 19 19 / 0.12);
+}
+[data-theme='light'] .bg-white\/25 {
+  background-color: rgb(20 19 19 / 0.14);
+}
+[data-theme='light'] .bg-white\/60 {
+  background-color: rgb(20 19 19 / 0.35);
+}
+[data-theme='light'] .bg-white\/\[0\.03\] {
+  background-color: rgb(20 19 19 / 0.04);
+}
+[data-theme='light'] .hover\:bg-white\/5:hover {
+  background-color: rgb(20 19 19 / 0.05);
+}
+[data-theme='light'] .hover\:bg-white\/10:hover {
+  background-color: rgb(20 19 19 / 0.07);
+}
+[data-theme='light'] .hover\:bg-white\/15:hover {
+  background-color: rgb(20 19 19 / 0.09);
+}
+[data-theme='light'] .hover\:bg-white\/20:hover {
+  background-color: rgb(20 19 19 / 0.12);
+}
+[data-theme='light'] .hover\:bg-white\/25:hover {
+  background-color: rgb(20 19 19 / 0.14);
+}
+[data-theme='light'] .hover\:bg-white\/\[0\.03\]:hover {
+  background-color: rgb(20 19 19 / 0.04);
+}
+[data-theme='light'] .bg-black\/20 {
+  background-color: rgb(20 19 19 / 0.06);
+}
+[data-theme='light'] .bg-black\/25 {
+  background-color: rgb(20 19 19 / 0.07);
+}
+[data-theme='light'] .bg-black\/30 {
+  background-color: rgb(20 19 19 / 0.08);
+}
+[data-theme='light'] .bg-black\/35 {
+  background-color: rgb(20 19 19 / 0.09);
+}
+[data-theme='light'] .bg-black\/40 {
+  background-color: rgb(20 19 19 / 0.1);
+}
+/* Accent-tinted washes need more weight on white panels. */
+[data-theme='light'] .bg-rascal-accent\/10 {
+  background-color: rgb(122 79 240 / 0.12);
+}
+[data-theme='light'] .bg-rascal-accent\/15 {
+  background-color: rgb(122 79 240 / 0.16);
+}

@@ -1,0 +1,12 @@
+/* Applied by the visual-regression suite before every screenshot.
+   Hides values that legitimately change between runs (identifiers, clock
+   times, live relay health) while keeping their space, so the baseline
+   compares the design and not the noise. */
+
+[data-testid='conn-health'],
+[data-volatile='timestamp'],
+[data-testid^='ping-chip-'],
+[data-testid='main-invite-code'],
+[data-testid='invite-code'] {
+  visibility: hidden !important;
+}

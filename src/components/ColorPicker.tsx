@@ -1,67 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pipette, X } from 'lucide-react'
+import { hexToHsv, hsvToHex, SWATCHES, type Hsv } from '../lib/color-picker'
 
 // Rascals-native color picker: SV area + hue rail + hex field + curated
 // swatches, styled like every other Rascals surface. Replaces the raw
 // browser <input type="color"> popup everywhere (it broke the look — a
 // native widget floating over a themed modal reads as unfinished).
 
-interface Hsv {
-  h: number
-  s: number
-  v: number
-}
-
 function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n))
 }
-
-export function hexToHsv(hex: string): Hsv {
-  const m = /^#?([0-9a-fA-F]{6})$/.exec(hex.trim())
-  if (!m) return { h: 258, s: 0.76, v: 1 }
-  const int = parseInt(m[1], 16)
-  const r = ((int >> 16) & 255) / 255
-  const g = ((int >> 8) & 255) / 255
-  const b = (int & 255) / 255
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const d = max - min
-  let h = 0
-  if (d > 0) {
-    if (max === r) h = ((g - b) / d) % 6
-    else if (max === g) h = (b - r) / d + 2
-    else h = (r - g) / d + 4
-    h = (h * 60 + 360) % 360
-  }
-  return { h, s: max === 0 ? 0 : d / max, v: max }
-}
-
-export function hsvToHex({ h, s, v }: Hsv): string {
-  const c = v * s
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
-  const m = v - c
-  let r = 0
-  let g = 0
-  let b = 0
-  if (h < 60) [r, g, b] = [c, x, 0]
-  else if (h < 120) [r, g, b] = [x, c, 0]
-  else if (h < 180) [r, g, b] = [0, c, x]
-  else if (h < 240) [r, g, b] = [0, x, c]
-  else if (h < 300) [r, g, b] = [x, 0, c]
-  else [r, g, b] = [c, 0, x]
-  const to = (n: number) =>
-    Math.round((n + m) * 255)
-      .toString(16)
-      .padStart(2, '0')
-  return `#${to(r)}${to(g)}${to(b)}`
-}
-
-const SWATCHES = [
-  '#7c6cff', '#4cc4ff', '#3ddc84', '#ffb224',
-  '#ff5d5d', '#ff7ad9', '#a78bfa', '#f0abfc',
-  '#38bdf8', '#34d399', '#fbbf24', '#f87171',
-  '#111114', '#3f3f46', '#a1a1aa', '#ffffff',
-]
 
 export default function ColorPicker({
   value,
@@ -79,7 +27,9 @@ export default function ColorPicker({
   labeled?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value))
+  const [draftHsv, setDraftHsv] = useState<Hsv>(() => hexToHsv(value))
+  // Outside edits of `value` are derived, not copied into state in an effect.
+  const hsv = open ? draftHsv : hexToHsv(value)
   const popRef = useRef<HTMLDivElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   // Viewport-anchored popover coordinates: the picker must escape the
@@ -101,11 +51,6 @@ export default function ColorPicker({
     setPos({ left, top })
   }, [open])
 
-  // Track outside edits of `value` (e.g. a preset elsewhere changed it).
-  useEffect(() => {
-    if (!open) setHsv(hexToHsv(value))
-  }, [value, open])
-
   useEffect(() => {
     if (!open) return
     function onDown(e: MouseEvent) {
@@ -125,7 +70,7 @@ export default function ColorPicker({
   }, [open])
 
   function apply(next: Hsv) {
-    setHsv(next)
+    setDraftHsv(next)
     onChange(hsvToHex(next))
   }
 
@@ -145,7 +90,7 @@ export default function ColorPicker({
       <button
         ref={btnRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => { if (!open) setDraftHsv(hexToHsv(value)); setOpen((v) => !v) }}
         title={label}
         aria-label={label}
         aria-expanded={open}
@@ -248,7 +193,7 @@ export default function ColorPicker({
               onChange={(e) => {
                 const hex = e.target.value.startsWith('#') ? e.target.value : `#${e.target.value}`
                 if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
-                  setHsv(hexToHsv(hex))
+                  setDraftHsv(hexToHsv(hex))
                   onChange(hex)
                 }
               }}
@@ -271,7 +216,7 @@ export default function ColorPicker({
                 key={hex}
                 type="button"
                 onClick={() => {
-                  setHsv(hexToHsv(hex))
+                  setDraftHsv(hexToHsv(hex))
                   onChange(hex)
                 }}
                 title={hex}
@@ -294,7 +239,7 @@ export default function ColorPicker({
                   // @ts-expect-error — EyeDropper is still non-standard TS-wise
                   const res = await new window.EyeDropper().open()
                   if (res?.sRGBHex) {
-                    setHsv(hexToHsv(res.sRGBHex))
+                    setDraftHsv(hexToHsv(res.sRGBHex))
                     onChange(res.sRGBHex)
                   }
                 } catch {

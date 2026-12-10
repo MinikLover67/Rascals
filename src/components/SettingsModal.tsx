@@ -169,7 +169,7 @@ function Section({
     <div>
       <div className="flex items-center gap-2">
         <Icon size={15} className="text-rascal-accent" />
-        <h3 className="text-sm font-bold">{title}</h3>
+        <h3 className="text-sm font-semibold">{title}</h3>
       </div>
       {hint && <p className="mt-1 text-xs leading-relaxed text-rascal-dim">{hint}</p>}
       <div className="mt-2 rounded-xl border border-rascal-line bg-rascal-bg/50 p-1.5">{children}</div>
@@ -293,7 +293,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
         <nav className="flex w-full shrink-0 gap-2 overflow-x-auto border-b border-rascal-line p-3 scroll-thin sm:w-60 sm:flex-col sm:overflow-y-auto sm:gap-0 sm:border-b-0 sm:border-r">
           {NAV_GROUPS.map(({ heading, items }) => (
             <div key={heading} className="contents sm:mb-3 sm:block">
-              <p className="hidden px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-widest text-rascal-dim sm:block">
+              <p className="hidden px-3 pb-1 pt-2 text-[10px] text-rascal-dim sm:block">
                 {heading}
               </p>
               {items.map(({ id, label, icon: Icon }) => {
@@ -304,8 +304,8 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                     onClick={() => setSection(id)}
                     className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-sm transition-colors sm:w-full sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 sm:whitespace-normal ${
                       active
-                        ? 'bg-rascal-accent font-semibold shadow-lg shadow-rascal-accent/25'
-                        : 'text-rascal-dim hover:bg-white/5 hover:text-rascal-text'
+                        ? 'bg-rascal-accent-soft font-semibold text-rascal-accent'
+                        : 'text-rascal-dim hover:bg-rascal-side hover:text-rascal-text'
                     }`}
                   >
                     <Icon size={16} className={active ? '' : 'text-rascal-dim'} />
@@ -318,7 +318,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
         </nav>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center gap-2 border-b border-rascal-line px-5 py-3">
-            <h2 className="text-base font-bold">Settings</h2>
+            <h2 className="text-base font-semibold">Settings</h2>
             {activeSection && (
               <span className="flex items-center gap-1.5 rounded-md bg-white/5 px-2 py-1 text-xs text-rascal-dim">
                 <activeSection.icon size={13} className="text-rascal-accent" />
@@ -360,9 +360,9 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                           label: 'Dark',
                           hint: 'black rail · night',
                           Icon: Moon,
-                          rail: '#000000',
-                          panel: '#101014',
-                          text: '#e8e9ee',
+                          rail: '#1c1c1a',
+                          panel: '#242422',
+                          text: '#f2f0eb',
                           accent: '#7c6cff',
                         },
                         {
@@ -370,9 +370,9 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                           label: 'Light',
                           hint: 'accent rail · day',
                           Icon: Sun,
-                          rail: '#443b85',
+                          rail: '#f0efe9',
                           panel: '#ffffff',
-                          text: '#241b3a',
+                          text: '#141413',
                           accent: '#7a4ff0',
                         },
                       ] as const
@@ -924,10 +924,7 @@ function BackgroundPreview() {
   const { bgMode, bgImage, bgBlur, bgAscii } = settings
   const [baked, setBaked] = useState<string | null>(null)
   useEffect(() => {
-    if (!bgImage) {
-      setBaked(null)
-      return
-    }
+    if (!bgImage) return
     let cancelled = false
     bakeWallpaper(bgImage, bgBlur)
       .then((url) => !cancelled && setBaked(url))
@@ -936,7 +933,7 @@ function BackgroundPreview() {
       cancelled = true
     }
   }, [bgImage, bgBlur])
-  const showImage = !!baked && (bgMode === 'image' || bgMode === 'ascii')
+  const showImage = !!bgImage && !!baked && (bgMode === 'image' || bgMode === 'ascii')
   if (bgMode === 'standard') return null
   return (
     <div
@@ -980,7 +977,7 @@ function BackgroundPreview() {
           <div className="mt-1.5 h-2 w-3/5 rounded bg-white/15" />
         </div>
       </div>
-      <span className="absolute left-3 top-2 text-[10px] font-bold uppercase tracking-widest text-rascal-dim">
+      <span className="absolute left-3 top-2 text-[10px] text-rascal-dim">
         Live preview
       </span>
     </div>
@@ -1310,7 +1307,7 @@ function PhonePairCard() {
                 {status?.phase === 'sending' && (
                   <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                     <div
-                      className="h-full rounded-full bg-rascal-accent transition-all duration-200"
+                      className="h-full rounded-full bg-rascal-accent transition-colors duration-200"
                       style={{ width: `${Math.round((status.progress ?? 0) * 100)}%` }}
                     />
                   </div>
@@ -1344,7 +1341,7 @@ function PhonePairCard() {
                 <button
                   data-testid="pair-phone-button"
                   onClick={() => void startPairing()}
-                  className="mt-2 rounded-lg bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white shadow-lg shadow-rascal-accent/30 transition-all duration-150 ease-smooth hover:brightness-110"
+                  className="mt-2 rounded-lg bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white shadow-panel transition-colors duration-150 ease-smooth hover:brightness-110"
                 >
                   {status?.phase === 'error' ? 'Pair again — same QR' : 'Pair my phone'}
                 </button>
@@ -1366,10 +1363,10 @@ function PhonePairCard() {
             data-testid="phone-server-toggle"
             onClick={() => void togglePhoneServer()}
             disabled={phoneBusy}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 ease-smooth disabled:opacity-50 ${
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ease-smooth disabled:opacity-50 ${
               phoneUrl
                 ? 'bg-white/5 text-rascal-text hover:bg-white/10'
-                : 'bg-rascal-accent text-white shadow-lg shadow-rascal-accent/30 hover:brightness-110'
+                : 'bg-rascal-accent text-white shadow-panel hover:brightness-110'
             }`}
           >
             {phoneBusy ? 'Working…' : phoneUrl ? 'Stop phone server' : 'Start phone server'}

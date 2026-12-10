@@ -84,7 +84,7 @@ await snap(page, 150)
 
 // ── seed a believable conversation with vivi, then open it ──────────────
 await page.evaluate(() => {
-  const id = JSON.parse(localStorage.getItem('rascals.identity.v1'))
+  const _id = JSON.parse(localStorage.getItem('rascals.identity.v1'))
   const vid = 'v1v1v1v1-vivi-demo-peer'
   const now = Date.now()
   const m = (mine, body, minAgo, status = 'delivered') => ({

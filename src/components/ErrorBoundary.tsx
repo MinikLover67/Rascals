@@ -28,7 +28,7 @@ export default class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="flex min-h-screen items-center justify-center bg-rascal-bg p-6 text-rascal-text">
         <div className="w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-6 text-center shadow-panel">
-          <h1 className="text-base font-bold">Rascals hit an error</h1>
+          <h1 className="text-base font-semibold">Rascals hit an error</h1>
           <p className="mt-2 text-sm text-rascal-dim">
             The interface failed to draw. Reload — your account is stored on
             this device and is untouched.
@@ -38,7 +38,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           </pre>
           <button
             onClick={() => window.location.reload()}
-            className="mt-4 w-full rounded-xl bg-rascal-accent px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rascal-accent/30 transition-all duration-150 ease-smooth hover:brightness-110"
+            className="mt-4 w-full rounded-xl bg-rascal-accent px-4 py-2.5 text-sm font-semibold text-white shadow-panel transition-colors duration-150 ease-smooth hover:brightness-110"
           >
             Reload Rascals
           </button>

@@ -207,7 +207,7 @@ export default function ProfileModal({
               <X size={16} />
             </button>
           </div>
-          <StyledName name={name} styleId={styleId} className="block truncate text-xl font-bold" />
+          <StyledName name={name} styleId={styleId} className="block truncate text-xl font-semibold" />
           <div className="mt-0.5 truncate font-mono text-[11px] opacity-75" title={userId}>
             {shortUid(userId)}
           </div>

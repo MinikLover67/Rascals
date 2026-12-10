@@ -47,7 +47,7 @@ export default function ServerSettingsModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold">{server.name} - settings</h2>
+          <h2 className="text-base font-semibold">{server.name} - settings</h2>
           <button onClick={onClose} className="rounded px-2 py-1 text-rascal-dim hover:text-rascal-text">
             Close
           </button>
@@ -69,7 +69,7 @@ export default function ServerSettingsModal({
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto scroll-thin">
           {tab === 'general' && (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-rascal-dim">
+              <label className="block text-xs text-rascal-dim">
                 Server name
               </label>
               <div className="mt-2 flex gap-2">

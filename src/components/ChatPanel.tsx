@@ -199,15 +199,15 @@ function Bubble({
       <div
         className={`msg-body max-w-[75%] rounded-2xl px-3 py-2 ${
           m.mine
-            ? 'msg-mine rounded-br-md bg-rascal-accent/90 text-white'
-            : 'rounded-bl-md bg-white/[0.06]'
+            ? 'msg-mine rounded-br-md bg-rascal-accent text-[var(--accent-ink)]'
+            : 'rounded-bl-md border border-rascal-line bg-rascal-side'
         }`}
       >
         {senderName && first && (
           <div className="mb-0.5 truncate text-[11px] font-semibold text-rascal-accent" title={senderName}>{senderName}</div>
         )}
         {pinned && (
-          <div className={`mb-1 text-[10px] font-semibold uppercase tracking-wider ${m.mine ? 'text-white/70' : 'text-rascal-amber'}`}>
+          <div className={`mb-1 text-[10px] ${m.mine ? 'text-white/70' : 'text-rascal-amber'}`}>
             Pinned
           </div>
         )}
@@ -253,7 +253,7 @@ function Bubble({
             m.mine ? 'text-white/70' : 'text-rascal-dim'
           }`}
         >
-          <span>{last && fmtTime(m.ts)}</span>
+          <span data-volatile="timestamp">{last && fmtTime(m.ts)}</span>
           {m.editedAt && <span>(edited)</span>}
           <Ticks m={m} />
           {!m.sys && (
@@ -843,7 +843,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
       {!stuck && (
         <button
           onClick={scrollToBottom}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-rascal-accent px-3 py-1 text-xs font-semibold text-white shadow-xl"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-rascal-accent px-3 py-1 text-xs font-semibold text-white shadow-panel"
         >
           ↓ {newCount > 0 ? `${newCount} new message${newCount === 1 ? '' : 's'}` : 'Scroll to bottom'}
         </button>
@@ -863,7 +863,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
       )}
       {editing && (
         <div className="border-t border-rascal-line bg-rascal-panel px-4 py-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-rascal-amber">
+          <div className="text-[11px] text-rascal-amber">
             Editing message
           </div>
           <div className="mt-1 flex gap-2">
@@ -952,14 +952,14 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
             disabled={!draft.trim() && pending.length === 0}
             title="Send"
             aria-label="Send"
-            className="shrink-0 rounded-xl bg-rascal-accent px-3.5 py-2 text-white shadow-lg shadow-rascal-accent/30 transition-all duration-150 ease-smooth enabled:hover:brightness-110 disabled:opacity-40"
+            className="shrink-0 rounded-xl bg-rascal-accent px-3.5 py-2 text-white shadow-panel transition-colors duration-150 ease-smooth enabled:hover:brightness-110 disabled:opacity-40"
           >
             <SendHorizontal size={18} />
           </button>
         </div>
         {fileErr && <div className="mt-1 px-1 text-[11px] text-red-300">{fileErr}</div>}
         <div className="mt-1 px-1 text-[10px] text-rascal-dim">
-          Enter to send - Shift+Enter for newline - drop or paste files to attach - **bold** *italic* `code` - YouTube links embed on click
+          Enter sends · Shift+Enter adds a line · drop a file to attach
         </div>
       </div>
       {gifOpen && <GifPicker chatKey={chatKey} onClose={() => setGifOpen(false)} />}

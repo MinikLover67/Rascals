@@ -138,7 +138,7 @@ async function newPage(viewport, seedWallpaper) {
 try {
   const { ctx, page } = await newPage({ width: 1280, height: 800 }, true)
   await page.waitForTimeout(1200)
-  const layer = page.locator('div[aria-hidden="true"]', { hasText: '' }).filter({
+  const _layer = page.locator('div[aria-hidden="true"]', { hasText: '' }).filter({
     has: page.locator('xpath=self::div[contains(@style,"background-image")]'),
   })
   const info = await page.evaluate(() => {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { groupChatKey, unreadCount, useApp } from '../store/app'
 import NewGroupModal from './NewGroupModal'
 
@@ -16,15 +17,15 @@ export default function GroupsPanel() {
   return (
     <div className="shrink-0 border-b border-rascal-line p-3">
       <div className="flex items-center justify-between">
-        <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">
+        <div className="text-xs text-rascal-dim">
           Groups
         </div>
         <button
           onClick={() => setCreating(true)}
           title="Start an encrypted group"
-          className="rounded-md border border-dashed border-rascal-line px-2 py-0.5 text-xs text-rascal-dim hover:border-rascal-accent hover:text-rascal-text"
+          className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-rascal-dim hover:bg-rascal-side hover:text-rascal-text"
         >
-          + New
+          <Plus size={14} strokeWidth={1.75} /> New
         </button>
       </div>
       {list.length === 0 && (
@@ -46,7 +47,7 @@ export default function GroupsPanel() {
               }`}
             >
               <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
                   online ? 'bg-rascal-accent' : 'bg-white/10 text-rascal-dim'
                 }`}
               >
@@ -60,7 +61,7 @@ export default function GroupsPanel() {
                 </div>
               </div>
               {unread > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-bold text-white">
+                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-semibold text-white">
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Settings, Star, UserPlus, X } from 'lucide-react'
+import { KeyRound, Settings, Star, UserPlus, X } from 'lucide-react'
 import { decodeInvite, encodeInvite } from '../lib/invite'
 import { acceptRequest, getP2P, requestFriend, unfriend } from '../lib/session'
 import { useApp, unreadCount } from '../store/app'
 import { PeerAvatar, PeerName } from './Avatar'
-import LogoMark from './LogoMark'
 import PingChip from './PingChip'
 
 import ConnectionDoctor from './ConnectionDoctor'
@@ -32,6 +31,7 @@ export default function FriendsPanel() {
 
   const [showCode, setShowCode] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copiedCard, setCopiedCard] = useState(false)
   const [codeInput, setCodeInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -61,6 +61,18 @@ export default function FriendsPanel() {
       await navigator.clipboard.writeText(myCode)
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
+    } catch {
+      setError('Clipboard unavailable — select the code text manually.')
+    }
+  }
+
+  // Separate flag: the code box and the empty-state card are two different
+  // buttons, so one must not relabel the other.
+  async function copyCodeFromCard() {
+    try {
+      await navigator.clipboard.writeText(myCode)
+      setCopiedCard(true)
+      setTimeout(() => setCopiedCard(false), 1500)
     } catch {
       setError('Clipboard unavailable — select the code text manually.')
     }
@@ -123,24 +135,26 @@ export default function FriendsPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-rascal-panel">
-      <div className="border-b border-rascal-line p-3">
+      <div className="border-b border-rascal-line px-3 py-2">
         <button
           onClick={() => setShowCode((v) => !v)}
           data-testid="show-code"
-          className="w-full rounded-lg border border-rascal-line px-2 py-1.5 text-xs font-semibold hover:border-rascal-accent"
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-rascal-dim transition-colors hover:bg-rascal-side hover:text-rascal-text"
         >
-          {showCode ? 'Hide my invite code' : 'Show my invite code'}
+          <KeyRound size={14} strokeWidth={1.75} className="shrink-0" />
+          <span className="flex-1">{showCode ? 'Hide invite code' : 'Invite code'}</span>
+          {showCode && <span className="text-[10px]">copy below</span>}
         </button>
         {showCode && (
           <div className="mt-2 rounded-lg bg-rascal-bg p-2">
-            <div data-testid="invite-code" className="mt-2 break-all font-mono text-[10px] leading-relaxed text-rascal-dim">
+            <div data-testid="invite-code" className="break-all font-mono text-[10px] leading-relaxed text-rascal-dim">
               {myCode}
             </div>
             <button
               onClick={copyCode}
               className="mt-2 w-full rounded-lg bg-rascal-accent px-2 py-1 text-xs font-semibold text-white"
             >
-              {copied ? 'Copied!' : 'Copy code'}
+              {copied ? 'Copied' : 'Copy code'}
             </button>
           </div>
         )}
@@ -148,7 +162,7 @@ export default function FriendsPanel() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3 scroll-thin">
         <ConnHealth />
-        <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">
+        <div className="text-xs text-rascal-dim">
           Add friend
         </div>
         <ConnectionDoctor />
@@ -178,8 +192,8 @@ export default function FriendsPanel() {
 
         {incoming.length > 0 && (
           <div className="mt-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">
-              Requests · {incoming.length}
+            <div className="text-xs text-rascal-dim">
+              Requests {incoming.length}
             </div>
             {incoming.map((r) => (
               <div key={r.userId} data-testid="request-in" className="mt-2 rounded-lg border border-rascal-line bg-rascal-bg p-2">
@@ -209,8 +223,8 @@ export default function FriendsPanel() {
 
         {outgoing.length > 0 && (
           <div className="mt-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">
-              Sent · {outgoing.length}
+            <div className="text-xs text-rascal-dim">
+              Sent {outgoing.length}
             </div>
             {outgoing.map((r) => (
               <div key={r.userId} data-testid="request-out" className="mt-2 rounded-lg border border-rascal-line bg-rascal-bg p-2">
@@ -225,7 +239,7 @@ export default function FriendsPanel() {
                     {knock[r.userId] === 'busy'
                       ? 'Knocking…'
                       : knock[r.userId] === 'done'
-                        ? 'Knocked ✓'
+                        ? 'Knocked'
                         : 'Knock again'}
                   </button>
                   <button onClick={() => removeRequest(r.userId)} className="flex-1 rounded-md bg-white/5 px-2 py-1 text-[11px] text-rascal-dim hover:text-rascal-text">
@@ -237,29 +251,22 @@ export default function FriendsPanel() {
           </div>
         )}
 
-        <div className="mt-4 text-xs font-semibold uppercase tracking-wider text-rascal-dim">
-          Friends · {onlineCount}/{friends.length} online
+        <div className="mt-4 text-xs text-rascal-dim">
+          Friends {onlineCount}/{friends.length} online
         </div>
         {friends.length === 0 && (
-          <div className="mt-3 rounded-2xl border border-rascal-line bg-rascal-bg/60 px-4 py-6 text-center">
-            <LogoMark size={36} className="mx-auto opacity-90" />
-            <p className="mt-3 text-sm font-semibold text-rascal-text">No friends yet</p>
+          <div className="mt-3 rounded-xl border border-rascal-line bg-rascal-side px-4 py-4">
+            <p className="text-sm font-semibold text-rascal-text">No friends yet</p>
             <p className="mt-1 text-xs leading-relaxed text-rascal-dim">
-              Rascals chats travel directly between devices. Share your invite
-              code with someone, or paste theirs below — no accounts, no servers.
+              Chats travel directly between devices. Share your invite code, or
+              paste theirs above — no accounts, no servers.
             </p>
             <button
-              onClick={() => setShowCode(true)}
+              onClick={() => void copyCodeFromCard()}
               data-testid="empty-show-code"
-              className="mt-4 w-full rounded-xl bg-rascal-accent px-3 py-2 text-sm font-semibold text-white shadow-lg shadow-rascal-accent/30 transition-all duration-150 ease-smooth hover:brightness-110"
+              className="mt-3 w-full rounded-lg bg-rascal-accent px-3 py-2 text-sm font-semibold text-white transition-colors duration-150 ease-smooth hover:brightness-110"
             >
-              Show my invite code
-            </button>
-            <button
-              onClick={() => document.getElementById('friend-code-input')?.focus()}
-              className="mt-2 w-full rounded-xl border border-rascal-line px-3 py-2 text-sm font-semibold text-rascal-text transition-colors hover:border-rascal-accent"
-            >
-              Paste a friend's code
+              {copiedCard ? 'Copied' : 'Copy my invite code'}
             </button>
           </div>
         )}
@@ -295,7 +302,7 @@ export default function FriendsPanel() {
                 </div>
               </div>
               {unread > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-bold text-white">
+                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-semibold text-white">
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
@@ -329,7 +336,7 @@ export default function FriendsPanel() {
         })}
         {recent.length > 0 && (
           <div className="mt-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-rascal-dim">
+            <div className="text-xs text-rascal-dim">
               Recently removed
             </div>
             {recent.map((r) => (
@@ -367,17 +374,22 @@ export default function FriendsPanel() {
         )}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-rascal-line p-3 text-[11px] text-rascal-dim">
-        <ConnDot />
-        <span className="min-w-0 flex-1 truncate">P2P · E2EE only</span>
+      <div className="flex items-center gap-2 border-t border-rascal-line px-3 py-2 text-[11px]">
+        <button
+          onClick={() => setProfileUid(me.userId)}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-rascal-side"
+        >
+          <ConnDot />
+          <span className="min-w-0 truncate font-semibold text-rascal-text">{me.name}</span>
+        </button>
         <AppVersion />
         <button
           onClick={() => setSettingsOpen(true)}
           title="Settings (connection, devices, updates)"
           aria-label="Settings"
-          className="rounded-md p-1.5 hover:bg-white/5 hover:text-rascal-text"
+          className="rounded-md p-1.5 text-rascal-dim transition-colors hover:bg-rascal-side hover:text-rascal-text"
         >
-          <Settings size={14} />
+          <Settings size={14} strokeWidth={1.75} />
         </button>
       </div>
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
@@ -439,10 +451,13 @@ function ConnHealth() {
   }, [])
   if (!weak && !isolated) return null
   return (
-    <div className="mb-2 rounded-lg border border-rascal-amber/50 bg-rascal-amber/10 p-2 text-[11px] leading-relaxed">
+    <div
+      data-testid="conn-health"
+      className="mb-2 rounded-lg border border-rascal-amber/50 bg-rascal-amber/10 p-2 text-[11px] leading-relaxed"
+    >
       {weak ? (
         <>
-          <span className="font-bold text-rascal-amber">Weak connection.</span>{' '}
+          <span className="font-semibold text-rascal-amber">Weak connection.</span>{' '}
           <span className="text-rascal-dim">
             Almost no signaling relays reachable — invites and messages may not
             arrive. Check internet, VPN, firewall, or try another network. Details
@@ -451,7 +466,7 @@ function ConnHealth() {
         </>
       ) : (
         <>
-          <span className="font-bold text-rascal-amber">No route to peers.</span>{' '}
+          <span className="font-semibold text-rascal-amber">No route to peers.</span>{' '}
           <span className="text-rascal-dim">
             Relays are fine but no device answers — same-WiFi isolation or a
             firewall is likely blocking direct connections. Try another network

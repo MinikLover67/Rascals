@@ -7,12 +7,13 @@ export function inkOn(bg: string, alpha = 1): string {
   const r = (n >> 16) & 255
   const g = (n >> 8) & 255
   const b = n & 255
-  // Rec. 709 luma. 0.6 is the readability floor: pure white (1.0), pastels
+  // Rec. 709 luma. 0.45 is the readability floor: pure white (1.0), pastels
   // and pale tints (pale yellow ~0.8, pale pink ~0.7) all flip to dark ink,
-  // while classic mid-tone accents (violet ~0.22, ocean ~0.45) keep white.
-  // Before, 0.78 let pale themes through and produced invisible white-on-white.
+  // and so does the brand violet (~0.48) — white on it only reaches 3.9:1,
+  // dark ink reaches 4.8:1. Mid-tones that stay dark enough for white ink
+  // (ocean ~0.45 and darker) keep white.
   const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
-  const dark = lum > 0.6
+  const dark = lum > 0.45
   const [rr, gg, bb] = dark ? [17, 16, 20] : [255, 255, 255]
   return alpha >= 1 ? `rgb(${rr}, ${gg}, ${bb})` : `rgba(${rr}, ${gg}, ${bb}, ${alpha})`
 }

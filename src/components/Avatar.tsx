@@ -17,7 +17,7 @@ export default function Avatar({
   const initial = (name.trim().slice(0, 1) || 'R').toUpperCase()
   return (
     <span
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-rascal-accent font-bold text-white"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-rascal-accent font-semibold text-white"
       style={{ width: size, height: size, fontSize: Math.max(10, size * 0.42) }}
       aria-hidden="true"
     >

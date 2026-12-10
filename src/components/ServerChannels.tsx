@@ -44,7 +44,7 @@ export default function ServerChannels({ serverId }: { serverId: string }) {
       <div className="border-b border-rascal-line p-3">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-bold">{server.name}</div>
+            <div className="truncate text-sm font-semibold">{server.name}</div>
             <div className="text-[11px] text-rascal-dim">
               {Object.keys(server.members).length} member{Object.keys(server.members).length === 1 ? '' : 's'} - {myRole}
             </div>
@@ -59,7 +59,7 @@ export default function ServerChannels({ serverId }: { serverId: string }) {
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2 scroll-thin">
-        <div className="px-1 text-[11px] font-semibold uppercase tracking-wider text-rascal-dim">
+        <div className="px-1 text-[11px] text-rascal-dim">
           Channels
         </div>
         {server.channels.map((c) => {
@@ -78,7 +78,7 @@ export default function ServerChannels({ serverId }: { serverId: string }) {
               <span className="text-rascal-dim">#</span>
               <span className="min-w-0 flex-1 truncate text-sm">{c.name}</span>
               {unread > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-bold text-white">
+                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-semibold text-white">
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}

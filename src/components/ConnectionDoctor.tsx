@@ -116,7 +116,7 @@ export default function ConnectionDoctor() {
           {!findings && <p className="text-[11px] text-rascal-dim">Gathering connection info…</p>}
           {findings?.map((f, i) => (
             <div key={i} className="rounded-md border border-rascal-line p-2">
-              <p className={`text-[11px] font-bold ${SEV_STYLE[f.severity].text}`}>
+              <p className={`text-[11px] font-semibold ${SEV_STYLE[f.severity].text}`}>
                 {f.title}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-rascal-dim">{f.detail}</p>
