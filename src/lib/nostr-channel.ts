@@ -15,10 +15,14 @@
 import { schnorr, utils as secpUtils, hashes as secpHashes } from '@noble/secp256k1'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { verifyHello } from './crypto'
+import type { MsgEnvelope } from './p2p'
 
 secpHashes.sha256 = sha256
 
 const KIND = 30000 // NIP-33 parameterized replaceable — relay stores only the latest per (pubkey, d-tag)
+// DM fallback uses the same kind with per-message d-tags (rascal-dm:<id>):
+// probed live — relays drop ephemeral kinds (21001) but store+forward 30000,
+// which also gives offline delivery on subscribe.
 const RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.sigit.io']
 const KEY_STORAGE = 'rascals.nostr-key.v1'
 
@@ -53,6 +57,8 @@ export interface HelloPayload {
 export interface NostrChannelCallbacks {
   onHello: (userId: string, displayName: string, ts?: number) => void
   onFriendRequest: (userId: string, displayName: string) => void
+  onDmEnvelope?: (env: MsgEnvelope) => void
+  onDmAck?: (ackId: string, fromUserId: string) => void
 }
 
 function getNostrKey(): { priv: string } {
@@ -212,16 +218,68 @@ export class NostrChannel {
     )
   }
 
+  /** Publish a sealed DM envelope via relays (DM channel fallback).
+   *  Per-message d-tag: each message is its own replaceable slot, so
+   *  relays store it until the recipient's next subscribe (offline-safe). */
+  async publishDm(env: MsgEnvelope): Promise<void> {
+    // No 'e' tag: relays validate it as a 64-hex event id and reject
+    // events whose e-tag is a UUID (verified live against nos.lol).
+    const evt = await signEvent(this.priv, KIND, JSON.stringify({ v: 1, env }), [
+      ['d', `rascal-dm:${env.id}`],
+      ['r', env.to],
+    ])
+    this.pool.publish(evt)
+  }
+
+  /** Publish a delivery ack via relays (DM channel fallback). */
+  async publishDmAck(toUserId: string, ackId: string): Promise<void> {
+    const evt = await signEvent(
+      this.priv,
+      KIND,
+      JSON.stringify({ v: 1, to: toUserId, from: this.myUserId, ackId }),
+      [
+        ['d', `rascal-ack:${ackId}`],
+        ['r', toUserId],
+      ],
+    )
+    this.pool.publish(evt)
+  }
+
   private async handle(evt: NostrEvent): Promise<void> {
     if (this.seen.has(evt.id)) return
     this.seen.add(evt.id)
     // cap the dedupe set so it can't grow forever
     if (this.seen.size > 500) this.seen = new Set([...this.seen].slice(-250))
+    const dTag = evt.tags.find((t) => t[0] === 'd')?.[1] ?? ''
+    const ageSec = Math.floor(Date.now() / 1000) - evt.created_at
+    // DM/ack fallback events: stored per message, so a wider freshness
+    // window applies (offline delivery on subscribe). Envelopes are
+    // authenticated downstream by pairwise decryption; ack spoofing can
+    // only fake a delivery tick.
+    if (dTag.startsWith('rascal-dm:') || dTag.startsWith('rascal-ack:')) {
+      if (ageSec > 7 * 86400 || ageSec < -600) return
+      let p: { v?: number; env?: MsgEnvelope; to?: string; from?: string; ackId?: string }
+      try {
+        p = JSON.parse(evt.content)
+      } catch {
+        return
+      }
+      if (!p || p.v !== 1) return
+      if (dTag.startsWith('rascal-dm:')) {
+        const env = p.env
+        if (!env || env.v !== 1 || env.to !== this.myUserId || env.from === this.myUserId) return
+        this.cb.onDmEnvelope?.(env)
+      } else {
+        if (p.to !== this.myUserId || typeof p.ackId !== 'string' || !p.ackId) return
+        if (typeof p.from !== 'string' || p.from === this.myUserId) return
+        this.cb.onDmAck?.(p.ackId, p.from)
+      }
+      return
+    }
     // Freshness gate: relays return the last STORED replaceable event per
     // sender on (re)subscribe — without this, a peer offline for hours would
     // replay their old beacon and light up as online. Live beacons arrive
     // every ~30 s, so anything older than 2 min is a replay.
-    const ageSec = Math.floor(Date.now() / 1000) - evt.created_at
     if (ageSec > 120 || ageSec < -600) return // stale replay / clock far ahead
     let payload: HelloPayload
     try {

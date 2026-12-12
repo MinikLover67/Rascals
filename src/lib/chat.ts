@@ -17,6 +17,7 @@ import type {
 } from './p2p'
 import { FILE_BATCH_MAX, FILE_BATCH_SIZE } from './p2p'
 import { useApp, type ChatMessage, type FileMeta } from '../store/app'
+import { getDmMailbox } from './dm-mailbox'
 
 export interface FileContent {
   id: string
@@ -220,6 +221,10 @@ export interface ChatApi {
   peerBecameAvailable: (friendId: string) => Promise<void>
   /** Push our current look to every online friend (call after editing it). */
   broadcastOwnProfile: () => Promise<void>
+  /** Ingest an envelope that arrived via the relay-mailbox fallback. */
+  ingestRemote: (env: MsgEnvelope) => void
+  /** Delivery ack that arrived via the relay-mailbox fallback. */
+  ingestRemoteAck: (ackId: string, from: string) => void
 }
 
 let inviteHandler: ((from: string, invite: AnyInvitePayload) => void) | null = null
@@ -278,12 +283,25 @@ export function bindChat(
     }
   }
 
-  async function transmit(friendId: string, m: ChatMessage): Promise<boolean> {
+  async function transmit(friendId: string, m: ChatMessage, forceFallback = false): Promise<boolean> {
     try {
+      const env = await buildEnvelope(friendId, m)
       const inst = p2p()
-      if (!inst || inst.peerCount(friendId) === 0) return false
-      await inst.sendAction(friendId, 'msg', await buildEnvelope(friendId, m))
-      return true
+      if (!forceFallback && inst && inst.peerCount(friendId) > 0) {
+        try {
+          await inst.sendAction(friendId, 'msg', env)
+          return true
+        } catch {
+          // wedged channel — fall through to the relay mailbox
+        }
+      }
+      // DM channel unavailable or wedged: same sealed envelope via relays.
+      const mb = getDmMailbox()
+      if (mb) {
+        await mb.publishDm(env)
+        return true
+      }
+      return false
     } catch {
       return false
     }
@@ -304,31 +322,29 @@ export function bindChat(
   setInterval(() => void flushOutbox().catch(() => {}), 4000)
 
   async function flushOutbox(): Promise<void> {
-    const inst = p2p()
-    if (!inst) return
+    if (!p2p() && !getDmMailbox()) return
     const now = Date.now()
-    const due: Array<{ friendId: string; m: ChatMessage }> = []
+    const due: Array<{ friendId: string; m: ChatMessage; forceFallback: boolean }> = []
     for (const [friendId, list] of Object.entries(useApp.getState().messages)) {
-      if (inst.peerCount(friendId) === 0) continue
       for (const m of list) {
         if (!m.mine || m.deleted) continue
         if ((outboxAttempts.get(m.id) ?? 0) >= OUTBOX_MAX_ATTEMPTS) continue
-        if (m.status === 'queued') due.push({ friendId, m })
+        if (m.status === 'queued') due.push({ friendId, m, forceFallback: false })
         else if (
           m.status === 'sent' &&
           now - (outboxSentAt.get(m.id) ?? 0) >= OUTBOX_RETRY_MS
         ) {
-          due.push({ friendId, m })
+          // Already handed to the DM channel at least once with no ack —
+          // the channel may be wedged, so retry via the relay mailbox.
+          due.push({ friendId, m, forceFallback: true })
         }
       }
     }
-    for (const { friendId, m } of due) {
-      const inst2 = p2p()
-      if (!inst2 || inst2.peerCount(friendId) === 0) break
-      if (await transmit(friendId, m)) {
+    for (const { friendId, m, forceFallback } of due) {
+      if (await transmit(friendId, m, forceFallback)) {
         outboxSentAt.set(m.id, Date.now())
         outboxAttempts.set(m.id, (outboxAttempts.get(m.id) ?? 0) + 1)
-      } else break
+      }
     }
   }
 
@@ -397,6 +413,9 @@ export function bindChat(
       void p2p()
         ?.sendAction(friendId, 'ack', { v: 1, to: friendId, from: me, ackId: env.id })
         .catch(() => {})
+      // If the DM channel is wedged the ack above goes nowhere — mirror it
+      // through the relay mailbox too.
+      void getDmMailbox()?.publishAck(friendId, env.id).catch(() => {})
     }
     if (isNew && !content.deleted) {
       const preview = content.file
@@ -1325,8 +1344,25 @@ export function bindChat(
     }
   }
 
+  function ingestRemote(env: MsgEnvelope): void {
+    if (!env || env.v !== 1 || env.to !== me || env.from === me) return
+    void (async () => {
+      const content = await decrypt(env.from, env)
+      if (content) ingest(env.from, env, content, true)
+    })()
+  }
+
+  function ingestRemoteAck(ackId: string, from: string): void {
+    if (typeof ackId !== 'string' || !ackId) return
+    outboxSentAt.delete(ackId)
+    outboxAttempts.delete(ackId)
+    useApp.getState().markDelivered(from, ackId)
+  }
+
   return {
     handlers,
+    ingestRemote,
+    ingestRemoteAck,
     sendText,
     sendEdit,
     sendDelete,

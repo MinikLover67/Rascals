@@ -10,6 +10,7 @@ import type { Identity } from './identity'
 import { shapeDisplayName, shortUid } from './format'
 import { P2P } from './p2p'
 import { NostrChannel } from './nostr-channel'
+import { setDmMailbox } from './dm-mailbox'
 import { playSound } from './sound'
 import { smoothPing, PING_INTERVAL_MS, PING_STALE_MS } from './ping'
 import { useApp } from '../store/app'
@@ -97,6 +98,7 @@ export function stopSession(): void {
   voice?.teardown()
   p2p?.stop()
   nostr?.stop()
+  setDmMailbox(null)
   p2p = null
   nostr = null
   chat = null
@@ -267,7 +269,7 @@ export async function startSession(identity: Identity): Promise<void> {
   // Persistent Nostr channel — carries presence + friend requests over stored
   // replaceable events so they land even when Trystero's peer discovery fails
   // cross-network (the cause of "both sides show each other offline").
-  nostr = new NostrChannel(identity.userId, {
+  const nc = new NostrChannel(identity.userId, {
     onHello: (userId, displayName) => {
       // Reuse the same handler Trystero's onHello uses — defined below as a
       // closure so it can reach peerReturned / the chat apis.
@@ -276,6 +278,13 @@ export async function startSession(identity: Identity): Promise<void> {
     onFriendRequest: (userId, displayName) => {
       onFriendRequest(userId, displayName)
     },
+    onDmEnvelope: (env) => api.ingestRemote(env),
+    onDmAck: (ackId, from) => api.ingestRemoteAck(ackId, from),
+  })
+  nostr = nc
+  setDmMailbox({
+    publishDm: (env) => nc.publishDm(env),
+    publishAck: (toUserId, ackId) => nc.publishDmAck(toUserId, ackId),
   })
   void nostr.start().catch(() => {
     // relays unreachable now — the pool keeps retrying in the background
