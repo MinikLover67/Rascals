@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0;font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 body{background:#dfe7df}
-.stage{position:relative;width:1280px;height:325px;overflow:hidden;background:linear-gradient(115deg,#f4f7f3 0%,#e9f1e9 52%,#dce9dc 100%)}
+.stage{position:relative;width:1280px;height:320px;overflow:hidden;background:linear-gradient(115deg,#f4f7f3 0%,#e9f1e9 52%,#dce9dc 100%);transform:scale(1.5);transform-origin:top left}
 .glow{position:absolute;width:560px;height:560px;border-radius:50%;background:radial-gradient(circle,rgb(128 199 118/.38),transparent 65%);top:-250px;right:120px;animation:pulse 3.5s ease-in-out infinite alternate}
 .glow2{position:absolute;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgb(37 90 65/.16),transparent 65%);bottom:-210px;left:-90px}
 @keyframes pulse{from{transform:scale(1);opacity:.75}to{transform:scale(1.12);opacity:1}}
@@ -26,7 +26,7 @@ body{background:#dfe7df}
 @keyframes slideIn{from{opacity:0}to{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
-.bar{position:absolute;left:52px;bottom:26px;display:flex;gap:8px;animation:rise .7s .6s ease-out both;z-index:3}
+.bar{position:absolute;left:52px;bottom:21px;display:flex;gap:8px;animation:rise .7s .6s ease-out both;z-index:3}
 .dot{width:9px;height:9px;border-radius:50%;background:#80c776}
 .dot.on{background:#255a41;width:26px;border-radius:6px}
 </style></head><body>

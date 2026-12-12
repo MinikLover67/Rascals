@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 const OUT = process.env.BRAG_OUT || 'scripts/brag'
 const b = await chromium.launch()
 // Desktop: seeded conversation open
-const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } })
+const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 })
 const p = await ctx.newPage()
 await p.goto('http://localhost:1420/')
 await p.getByTestId('onboard-name').fill('Minik')
@@ -14,7 +14,7 @@ const now = Date.now()
 await p.evaluate(({ now }) => {
   localStorage.setItem('rascals.friends.v1', JSON.stringify([{ userId: 'aaaaaaaa', displayName: 'Aria', online: true, addedAt: now }]))
   const msgs = [
-    { id: 'm1', friendId: 'aaaaaaaa', mine: false, ts: now - 90000, rev: 1, body: 'the new build is live â€” new UI, mobile layout, everything', replyTo: null, editedAt: null, deleted: false, status: 'delivered' },
+    { id: 'm1', friendId: 'aaaaaaaa', mine: false, ts: now - 90000, rev: 1, body: 'the new build is live — new UI, mobile layout, everything', replyTo: null, editedAt: null, deleted: false, status: 'delivered' },
     { id: 'm2', friendId: 'aaaaaaaa', mine: true, ts: now - 60000, rev: 1, body: 'finally. the phone layout is actually good now', replyTo: null, editedAt: null, deleted: false, status: 'delivered' },
     { id: 'm3', friendId: 'aaaaaaaa', mine: false, ts: now - 30000, rev: 1, body: 'scan the QR in settings and try it on your phone', replyTo: null, editedAt: null, deleted: false, status: 'delivered' },
   ]

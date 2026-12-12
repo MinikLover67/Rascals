@@ -4,8 +4,8 @@ const OUT = process.env.BRAG_OUT || 'scripts/brag'
 mkdirSync(`${OUT}/video`, { recursive: true })
 const b = await chromium.launch()
 const ctx = await b.newContext({
-  viewport: { width: 1280, height: 325 },
-  recordVideo: { dir: `${OUT}/video`, size: { width: 1280, height: 325 } },
+  viewport: { width: 1920, height: 480 },
+  recordVideo: { dir: `${OUT}/video`, size: { width: 1920, height: 480 } },
 })
 const p = await ctx.newPage()
 await p.goto(`file:///C:/Users/Minik/Rascals/${OUT}/banner.html`)

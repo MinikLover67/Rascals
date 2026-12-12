@@ -1,6 +1,7 @@
 // Brag banner generator: captures fresh app screenshots, records the
-// animated 1280x325 banner scene (scripts/brag/banner.html) to video, and
-// converts it to docs/brag.mp4 + docs/brag.gif + docs/branding/brag-poster.jpg.
+// animated 1920x480 banner scene (scripts/brag/banner.html, designed at
+// 1280x320 and scaled 1.5x) to video, and converts it to docs/brag.mp4 +
+// docs/brag.gif + docs/branding/brag-poster.jpg.
 //
 // Usage: node scripts/make-brag.mjs
 // Needs: dev server reachable at http://localhost:1420/ (starts one if not),
@@ -42,7 +43,7 @@ if (!ff) {
 }
 const src = 'scripts/brag/banner.webm'
 run(ff, ['-y', '-i', src, '-t', '7', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', 'docs/brag.mp4'])
-run(ff, ['-y', '-i', src, '-t', '7', '-vf', 'fps=8,scale=720:-1:flags=lanczos,palettegen=stats_mode=diff', 'scripts/brag/palette.png'])
-run(ff, ['-y', '-i', src, '-t', '7', '-i', 'scripts/brag/palette.png', '-filter_complex', '[0:v]fps=8,scale=720:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4', 'docs/brag.gif'])
+run(ff, ['-y', '-i', src, '-t', '7', '-vf', 'fps=8,scale=960:-1:flags=lanczos,palettegen=stats_mode=diff', 'scripts/brag/palette.png'])
+run(ff, ['-y', '-i', src, '-t', '7', '-i', 'scripts/brag/palette.png', '-filter_complex', '[0:v]fps=8,scale=960:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4', 'docs/brag.gif'])
 run(ff, ['-y', '-ss', '3.5', '-i', src, '-frames:v', '1', '-q:v', '3', 'docs/branding/brag-poster.jpg'])
 console.log('brag assets written: docs/brag.mp4, docs/brag.gif, docs/branding/brag-poster.jpg')
