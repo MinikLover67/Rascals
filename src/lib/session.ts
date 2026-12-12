@@ -26,6 +26,10 @@ let helloTimer: number | null = null
 let pingTimer: number | null = null
 /** Last hello (or room join) seen per friend — drives the stale sweep. */
 const lastSeen = new Map<string, number>()
+/** Last DM-room traffic (DM hello/join/ping) per friend — drives wedge-heal.
+ *  Kept separate from lastSeen: Nostr presence hellos keep lastSeen fresh
+ *  even when the DM data channel is wedged, which used to starve healing. */
+const lastDmSeen = new Map<string, number>()
 /** Last wedge-heal pass (room rejoins for silent-but-listed peers). */
 let lastWedgeHeal = 0
 /** Last lobby rejoin (request listening also dies silently on flaps). */
@@ -155,8 +159,9 @@ export async function startSession(identity: Identity): Promise<void> {
   // A peer coming back (room join OR first hello after silence): flush
   // queued messages, restream files, retry missed invites. Without this,
   // anything queued while they were offline waits for OUR restart.
-  function peerReturned(friendId: string): void {
+  function peerReturned(friendId: string, viaDm = false): void {
     lastSeen.set(friendId, Date.now())
+    if (viaDm) lastDmSeen.set(friendId, Date.now())
     useApp.getState().setOnline(friendId, true)
     void api.peerBecameAvailable(friendId).catch(() => {})
     void gapi.resendInvites(friendId).catch(() => {})
@@ -201,7 +206,7 @@ export async function startSession(identity: Identity): Promise<void> {
     s.upsertRequest({ userId, displayName: name, direction: 'in', ts: Date.now() })
     if (!known) alertFriendRequest(name)
   }
-  const onHello = (userId: string, displayName: string, ts?: number): void => {
+  const onHello = (userId: string, displayName: string, ts?: number, viaDm = false): void => {
     const s = useApp.getState()
     // Stale replay: a hello older than 5 min (generous clock-skew budget)
     // must never flip anyone online. Handshake completion below stays allowed.
@@ -224,12 +229,13 @@ export async function startSession(identity: Identity): Promise<void> {
     }
     if (stale) return
     lastSeen.set(userId, Date.now())
+    if (viaDm) lastDmSeen.set(userId, Date.now())
     const wasOffline = !s.friends.some((f) => f.userId === userId && f.online)
     s.renameFriend(userId, name)
     s.setOnline(userId, true)
     // Hello-driven return (join handshake missed): flush queued traffic
     // now, not on our next restart.
-    if (wasOffline) peerReturned(userId)
+    if (wasOffline) peerReturned(userId, viaDm)
   }
   const inst = new P2P(
     identity,
@@ -237,7 +243,7 @@ export async function startSession(identity: Identity): Promise<void> {
       onFriendRequest,
       onHello,
       onPeerOnline: (friendId) => {
-        peerReturned(friendId)
+        peerReturned(friendId, true)
       },
       onPeerOffline: (friendId) => useApp.getState().setOnline(friendId, false),
     },
@@ -453,10 +459,12 @@ function maybeWedgeHeal(minAgeMs: number): void {
     void (async () => {
       for (const f of st.friends) {
         if ((inst.peerCount(f.userId) ?? 0) === 0) continue
-        if (now - (lastSeen.get(f.userId) ?? 0) <= 60000) continue
+        // Key off DM-channel traffic, NOT presence: Nostr hellos keep
+        // lastSeen fresh while the DM channel is wedged.
+        if (now - (lastDmSeen.get(f.userId) ?? 0) <= 60000) continue
         const ms = await inst.peerPingMs(f.userId).catch(() => null)
         if (ms !== null) {
-          lastSeen.set(f.userId, Date.now())
+          lastDmSeen.set(f.userId, Date.now())
           continue
         }
         await inst.rejoinDmRoom(f.userId).catch(() => {})

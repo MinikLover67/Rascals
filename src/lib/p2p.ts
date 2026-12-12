@@ -269,7 +269,7 @@ export type MsgWire =
 
 export interface P2PCallbacks {
   onFriendRequest: (userId: string, displayName: string) => void
-  onHello: (userId: string, displayName: string, ts?: number) => void
+  onHello: (userId: string, displayName: string, ts?: number, viaDm?: boolean) => void
   onPeerOnline: (friendId: string) => void
   onPeerOffline: (friendId: string) => void
 }
@@ -818,7 +818,7 @@ export class P2P {
       const ok = await verifyHello(data.userId, data.name, data.ts, data.sig)
       if (ok) {
         this.peerFileVersion.set(data.userId, typeof data.fv === 'number' ? data.fv : 1)
-        this.cb.onHello(data.userId, data.name, data.ts)
+        this.cb.onHello(data.userId, data.name, data.ts, true)
       }
     }
 
