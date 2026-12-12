@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.8',
+    title: 'Remove a friend right from their profile',
+    items: [
+      { text: 'The Remove friend action now lives on the profile card too, and the favorite/remove actions in the Friends list are always visible on touch screens (they used to hide until hovered — on a phone that meant unreachable). Chat history is still kept when you remove someone.', tag: 'fix' },
+    ],
+  },
+  {
     version: '0.3.7',
     title: 'Friends stay visible even with a skewed clock',
     items: [

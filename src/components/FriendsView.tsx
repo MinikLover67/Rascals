@@ -300,10 +300,10 @@ export default function FriendsView() {
                     <div className="text-xs text-rascal-muted">{f.online ? 'Online' : 'Offline'}</div>
                   </div>
                   {unread > 0 && <span className="rounded-full bg-rascal-primary px-1.5 num text-[11px] font-semibold leading-[18px] text-rascal-text">{unread > 99 ? '99+' : unread}</span>}
-                  <button onClick={() => toggleFavorite(f.userId)} aria-label={fav ? 'Unfavorite' : 'Favorite'} title={fav ? 'Unfavorite' : 'Favorite (pin to top)'} className={`grid h-8 w-8 shrink-0 place-items-center rounded-md opacity-0 transition-opacity hover:bg-rascal-el group-focus-within:opacity-100 group-hover:opacity-100 ${fav ? 'text-rascal-amber' : 'text-rascal-muted'}`}>
+                  <button onClick={() => toggleFavorite(f.userId)} aria-label={fav ? 'Unfavorite' : 'Favorite'} title={fav ? 'Unfavorite' : 'Favorite (pin to top)'} className={`grid h-8 w-8 shrink-0 place-items-center rounded-md opacity-100 transition-opacity hover:bg-rascal-el group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-0 ${fav ? 'text-rascal-amber' : 'text-rascal-muted'}`}>
                     <Star size={15} fill={fav ? 'currentColor' : 'none'} strokeWidth={1.75} />
                   </button>
-                  <button onClick={() => remove(f.userId, f.displayName)} aria-label="Remove friend" title="Remove friend" data-testid="remove-friend" className={`${actionCls} opacity-0 group-focus-within:opacity-100 group-hover:opacity-100`}>
+                  <button onClick={() => remove(f.userId, f.displayName)} aria-label="Remove friend" title="Remove friend" data-testid="remove-friend" className={`${actionCls} opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-0`}>
                     <X size={16} strokeWidth={1.75} />
                   </button>
                   <button onClick={() => selectFriend(f.userId)} aria-label={`Message ${f.displayName}`} className={actionCls}>

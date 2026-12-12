@@ -146,6 +146,17 @@ export default function ProfileModal({
     await fetchLatest().catch(() => {})
   }
 
+  // Removing a friend must be reachable without hover (touch has none) —
+  // the profile card is where people look for it. Same confirm copy as the
+  // Friends list; history is kept and re-addable from Recently removed.
+  async function removeFriend() {
+    const label = [...name].length > 30 ? `${[...name].slice(0, 30).join('')}…` : name
+    if (!window.confirm(`Remove ${label} as a friend? Chat history is kept.`)) return
+    const session = await import('../lib/session')
+    await session.unfriend(userId).catch(() => {})
+    onClose()
+  }
+
   const name = self ? (identity?.name ?? 'You') : (friend?.displayName ?? shortUid(userId))
   const styleId = self ? ownProfile.nameStyle : (peer?.nameStyle ?? 'default')
   // No cache yet = unknown, not defaults: render neutral until we know.
@@ -193,6 +204,16 @@ export default function ProfileModal({
             <>
               <div className="mt-3 flex items-center gap-2">
             <span className="flex-1" />
+            {!self && friend && (
+              <button
+                onClick={() => void removeFriend()}
+                title="Remove this friend (chat history is kept)"
+                data-testid="profile-remove-friend"
+                className="flex items-center gap-1.5 rounded-md bg-black/25 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-950/60"
+              >
+                Remove friend
+              </button>
+            )}
             {!self && (
               <button
                 onClick={() => void refresh()}

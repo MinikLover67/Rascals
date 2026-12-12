@@ -109,6 +109,28 @@ test('restored friend actions work from the Friends view', async ({ page }) => {
   await expect(page.getByTestId('recent-row')).toHaveCount(1)
 })
 
+test('remove friend from the profile modal; touch widths show row actions without hover', async ({ page }) => {
+  await onboard(page, 'Remover')
+  await seedStore(page, {
+    friends: [friend('aaaaaaaa', 'Aria', true)],
+  })
+  const row = page.getByTestId('friend-row').first()
+  // Touch has no hover: below the sm breakpoint the remove/favorite actions
+  // must be plainly visible (computed opacity 1), not hover-revealed.
+  if ((page.viewportSize()?.width ?? 1440) < 640) {
+    const removeOpacity = await row
+      .getByRole('button', { name: 'Remove friend' })
+      .evaluate((el) => getComputedStyle(el).opacity)
+    expect(removeOpacity).toBe('1')
+  }
+  await row.getByRole('button', { name: 'View Aria profile' }).click()
+  await expect(page.getByTestId('profile-remove-friend')).toBeVisible()
+  page.once('dialog', (d) => void d.accept())
+  await page.getByTestId('profile-remove-friend').click()
+  await expect(page.getByTestId('friend-row')).toHaveCount(0)
+  await expect(page.getByTestId('recent-row')).toBeVisible()
+})
+
 test('sidebar search filters conversations and New chat opens the add input', async ({ page }) => {
   await onboard(page, 'Searchy')
   await seedStore(page, {
