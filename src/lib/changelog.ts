@@ -12,6 +12,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.6',
+    title: 'Messages reach everyone, whatever their network',
+    items: [
+      { text: 'When a direct connection can\'t be made (strict router, mobile data, work/school network), your messages now travel through the relay network instead — still end-to-end encrypted, still delivered even if your friend was offline. Unacknowledged messages keep retrying until they land instead of giving up.', tag: 'fix' },
+      { text: 'Connection diagnostics now show your exact app version and the state of the relay connection, so support snapshots answer "which version are you on?" at a glance.', tag: 'improve' },
+    ],
+  },
+  {
     version: '0.2.4',
     title: 'See your ping, Discord-style',
     items: [

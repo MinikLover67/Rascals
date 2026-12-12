@@ -316,7 +316,23 @@ export function bindChat(
   const outboxSentAt = new Map<string, number>()
   const outboxAttempts = new Map<string, number>()
   const OUTBOX_RETRY_MS = 8000
-  const OUTBOX_MAX_ATTEMPTS = 10
+  const OUTBOX_RETRY_MAX_MS = 300000
+  /** Wait before the next retry given transmits so far: 8 s, doubling to a
+   *  5 min cap. There is deliberately NO attempt cap — the old 10-attempt
+   *  stop stranded messages forever when the peer's connection could never
+   *  establish (strict NAT + dead TURN): presence kept them "online" so
+   *  peerBecameAvailable never reset the counter, and nothing retried
+   *  again until restart. Unacked mail now retries until the ack lands. */
+  function outboxDelay(attempts: number): number {
+    const exp = Math.min(Math.max(attempts - 1, 0), 6)
+    return Math.min(OUTBOX_RETRY_MS * 2 ** exp, OUTBOX_RETRY_MAX_MS)
+  }
+  /** Record a successful transmit so the first retry waits a full delay
+   *  instead of firing on the next 4 s sweep. */
+  function noteTransmitted(id: string): void {
+    outboxSentAt.set(id, Date.now())
+    outboxAttempts.set(id, (outboxAttempts.get(id) ?? 0) + 1)
+  }
 
   // Retry sweep: re-transmits everything the ack never confirmed.
   setInterval(() => void flushOutbox().catch(() => {}), 4000)
@@ -328,11 +344,10 @@ export function bindChat(
     for (const [friendId, list] of Object.entries(useApp.getState().messages)) {
       for (const m of list) {
         if (!m.mine || m.deleted) continue
-        if ((outboxAttempts.get(m.id) ?? 0) >= OUTBOX_MAX_ATTEMPTS) continue
         if (m.status === 'queued') due.push({ friendId, m, forceFallback: false })
         else if (
           m.status === 'sent' &&
-          now - (outboxSentAt.get(m.id) ?? 0) >= OUTBOX_RETRY_MS
+          now - (outboxSentAt.get(m.id) ?? 0) >= outboxDelay(outboxAttempts.get(m.id) ?? 0)
         ) {
           // Already handed to the DM channel at least once with no ack —
           // the channel may be wedged, so retry via the relay mailbox.
@@ -341,10 +356,7 @@ export function bindChat(
       }
     }
     for (const { friendId, m, forceFallback } of due) {
-      if (await transmit(friendId, m, forceFallback)) {
-        outboxSentAt.set(m.id, Date.now())
-        outboxAttempts.set(m.id, (outboxAttempts.get(m.id) ?? 0) + 1)
-      }
+      if (await transmit(friendId, m, forceFallback)) noteTransmitted(m.id)
     }
   }
 
@@ -978,7 +990,10 @@ export function bindChat(
     }
     const s = useApp.getState()
     s.upsertMessage(m)
-    if (await transmit(friendId, m)) s.setStatus(friendId, m.id, 'sent')
+    if (await transmit(friendId, m)) {
+      noteTransmitted(m.id)
+      s.setStatus(friendId, m.id, 'sent')
+    }
   }
 
   async function sendEdit(
@@ -999,7 +1014,10 @@ export function bindChat(
       status: 'queued',
     }
     s.upsertMessage(next)
-    if (await transmit(friendId, next)) s.setStatus(friendId, id, 'sent')
+    if (await transmit(friendId, next)) {
+      noteTransmitted(id)
+      s.setStatus(friendId, id, 'sent')
+    }
   }
 
   async function sendDelete(friendId: string, id: string): Promise<void> {
@@ -1014,7 +1032,10 @@ export function bindChat(
       status: 'queued',
     }
     s.upsertMessage(next)
-    if (await transmit(friendId, next)) s.setStatus(friendId, id, 'sent')
+    if (await transmit(friendId, next)) {
+      noteTransmitted(id)
+      s.setStatus(friendId, id, 'sent')
+    }
   }
 
   async function sendReaction(friendId: string, msgId: string, emoji: string): Promise<void> {
@@ -1084,6 +1105,7 @@ export function bindChat(
       friendId,
     })
     if (await transmit(friendId, m)) {
+      noteTransmitted(m.id)
       s.setStatus(friendId, m.id, 'sent')
       await streamChunks(friendId, fileId, blob).catch(() => {})
     }
@@ -1281,8 +1303,10 @@ export function bindChat(
             Date.now() - (outboxSentAt.get(m.id) ?? 0) >= OUTBOX_RETRY_MS)),
     )
     for (const m of queued) {
-      if (await transmit(friendId, m)) s.setStatus(friendId, m.id, 'sent')
-      else break // peer dropped mid-flush; rest stays queued
+      if (await transmit(friendId, m)) {
+        noteTransmitted(m.id)
+        s.setStatus(friendId, m.id, 'sent')
+      } else break // peer dropped mid-flush; rest stays queued
     }
     // (Re)stream my files' bytes, and re-request bytes I'm still missing.
     for (const m of s.messages[friendId] ?? []) {

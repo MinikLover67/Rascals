@@ -16,6 +16,7 @@ import { schnorr, utils as secpUtils, hashes as secpHashes } from '@noble/secp25
 import { sha256 } from '@noble/hashes/sha2.js'
 import { verifyHello } from './crypto'
 import type { MsgEnvelope } from './p2p'
+import { SIGNAL_RELAYS } from './relays'
 
 secpHashes.sha256 = sha256
 
@@ -23,7 +24,12 @@ const KIND = 30000 // NIP-33 parameterized replaceable — relay stores only the
 // DM fallback uses the same kind with per-message d-tags (rascal-dm:<id>):
 // probed live — relays drop ephemeral kinds (21001) but store+forward 30000,
 // which also gives offline delivery on subscribe.
-const RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.sigit.io']
+// Same proven relay set Trystero signaling uses (relays.ts) — verified
+// writable for kind-30000 events, and both sides subscribe to all of them,
+// so a mailbox event needs only ONE of the 11 to land. (Was 3 relays;
+// widening removes single-relay failure modes for networks where one of
+// the three is blocked/slow.)
+const RELAYS = SIGNAL_RELAYS
 const KEY_STORAGE = 'rascals.nostr-key.v1'
 
 const hex = (b: Uint8Array): string =>
@@ -116,6 +122,12 @@ class RelayPool {
   private sockets = new Map<string, WebSocket>()
   private subs = new Map<string, { filter: object; listener: Listener }>()
   private subId = 0
+  /** EVENT frames waiting for an open socket. publish() used to send only
+   *  to sockets open at that instant and silently drop the rest — a frame
+   *  published during a reconnect (or before first connect) vanished while
+   *  the caller believed it sent. Queue + flush-on-open closes that hole;
+   *  the chat layer's unacked-retry covers relays that reject outright. */
+  private pending: string[] = []
 
   async connect(): Promise<void> {
     await Promise.allSettled(RELAYS.map((url) => this.open(url)))
@@ -134,6 +146,7 @@ class RelayPool {
       for (const [id, sub] of this.subs) {
         this.sendRaw(ws, JSON.stringify(['REQ', id, sub.filter]))
       }
+      this.flushPending()
     }
     ws.onmessage = (ev) => {
       try {
@@ -175,8 +188,48 @@ class RelayPool {
   }
 
   publish(evt: NostrEvent): void {
-    const data = JSON.stringify(['EVENT', evt])
-    for (const ws of this.sockets.values()) this.sendRaw(ws, data)
+    this.pending.push(JSON.stringify(['EVENT', evt]))
+    // Bound the queue: presence beacons re-publish anyway, and the chat
+    // layer re-publishes unacked envelopes — drop-oldest is safe.
+    if (this.pending.length > 300) this.pending = this.pending.slice(-300)
+    this.flushPending()
+  }
+
+  /** Send every queued frame to each currently-open socket (same event id
+   *  on many relays is harmless — receivers dedupe by id), then clear.
+   *  No-op while every socket is down: frames stay queued for next open. */
+  private flushPending(): void {
+    if (this.pending.length === 0) return
+    let delivered = false
+    for (const ws of this.sockets.values()) {
+      if (ws.readyState !== WebSocket.OPEN) continue
+      for (const frame of this.pending) {
+        try {
+          ws.send(frame)
+        } catch {
+          // socket died mid-flush — other sockets this pass, or the chat
+          // layer's unacked-retry, still deliver the frame
+        }
+      }
+      delivered = true
+    }
+    if (delivered) this.pending = []
+  }
+
+  /** Per-relay socket states for diagnostics (same shape as Trystero's). */
+  relayStates(): Array<{ url: string; state: string }> {
+    return RELAYS.map((url) => {
+      const rs = this.sockets.get(url)?.readyState
+      return {
+        url,
+        state: rs === 1 ? 'connected' : rs === 0 ? 'connecting' : rs === 2 ? 'closing' : 'closed',
+      }
+    })
+  }
+
+  /** EVENT frames still waiting for an open socket (0 = all handed off). */
+  pendingCount(): number {
+    return this.pending.length
   }
 
   close(): void {
@@ -189,6 +242,7 @@ class RelayPool {
     }
     this.sockets.clear()
     this.subs.clear()
+    this.pending = []
   }
 }
 
@@ -327,6 +381,17 @@ export class NostrChannel {
       ['r', targetUserId],
     ])
     this.pool.publish(evt)
+  }
+
+  /** Mailbox-pool relay states for diagnostics — proves the fallback
+   *  transport's sockets independently of Trystero's signaling sockets. */
+  relayStates(): Array<{ url: string; state: string }> {
+    return this.pool.relayStates()
+  }
+
+  /** Frames queued awaiting an open relay socket (diagnostics). */
+  pendingCount(): number {
+    return this.pool.pendingCount()
   }
 
   stop(): void {

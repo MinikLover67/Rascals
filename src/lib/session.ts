@@ -31,6 +31,8 @@ const lastSeen = new Map<string, number>()
  *  Kept separate from lastSeen: Nostr presence hellos keep lastSeen fresh
  *  even when the DM data channel is wedged, which used to starve healing. */
 const lastDmSeen = new Map<string, number>()
+/** Last never-joined-room rejoin per friend (throttles the heal below). */
+const lastDmRejoin = new Map<string, number>()
 /** Last wedge-heal pass (room rejoins for silent-but-listed peers). */
 let lastWedgeHeal = 0
 /** Last lobby rejoin (request listening also dies silently on flaps). */
@@ -67,10 +69,25 @@ export function getVoice(): VoiceApi | null {
   return voice
 }
 
-export function diagnostics(): (ReturnType<P2P['diagnostics']> & { session: string }) | null {
+export function diagnostics(): (ReturnType<P2P['diagnostics']> & {
+  session: string
+  version: string
+  mailboxRelays: Array<{ url: string; state: string }>
+  mailboxPending: number
+}) | null {
   try {
     if (!p2p) return null
-    return { ...p2p.diagnostics(), session: sessionNonce }
+    return {
+      ...p2p.diagnostics(),
+      session: sessionNonce,
+      // Which build is reporting — snapshots without this couldn't tell a
+      // pre-mailbox build from a current one (the "friend's app" mystery).
+      version: __APP_VERSION__,
+      // The relay-mailbox pool is separate sockets from Trystero's; its
+      // health decides whether texts land when WebRTC can't establish.
+      mailboxRelays: nostr?.relayStates() ?? [],
+      mailboxPending: nostr?.pendingCount() ?? 0,
+    }
   } catch {
     return null
   }
@@ -453,10 +470,11 @@ export async function startSession(identity: Identity): Promise<void> {
   window.addEventListener('online', refreshHellos)
 }
 
-/** Rejoin DM rooms that list peers but went silent (wedged discovery).
- * Gated by minAgeMs so healthy rooms and focus spam never churn. A peer
- * that still answers a data-channel ping is healthy (quiet old client) and
- * is left alone; only truly silent rooms get rejoined. */
+/** Rejoin DM rooms that went silent (wedged discovery) — both rooms that
+ * list peers but stopped answering, and rooms that never joined at all.
+ * Gated by minAgeMs (plus a per-friend 5 min throttle for never-joined)
+ * so healthy rooms and focus spam never churn. A peer that still answers
+ * a data-channel ping is healthy (quiet old client) and is left alone. */
 function maybeWedgeHeal(minAgeMs: number): void {
   try {
     const inst = getP2P()
@@ -467,7 +485,19 @@ function maybeWedgeHeal(minAgeMs: number): void {
     const st = useApp.getState()
     void (async () => {
       for (const f of st.friends) {
-        if ((inst.peerCount(f.userId) ?? 0) === 0) continue
+        if ((inst.peerCount(f.userId) ?? 0) === 0) {
+          // Never joined at all: discovery may be wedged (missed announce)
+          // even though presence says online. Rejoining re-announces.
+          // Throttled to 5 min per friend — a permanently unreachable peer
+          // (dead TURN / strict NAT) must not churn rooms; their texts
+          // still flow via the relay mailbox meanwhile.
+          if (!f.online) continue
+          if (now - (lastDmSeen.get(f.userId) ?? 0) <= 300000) continue
+          if (now - (lastDmRejoin.get(f.userId) ?? 0) <= 300000) continue
+          lastDmRejoin.set(f.userId, now)
+          await inst.rejoinDmRoom(f.userId).catch(() => {})
+          continue
+        }
         // Key off DM-channel traffic, NOT presence: Nostr hellos keep
         // lastSeen fresh while the DM channel is wedged.
         if (now - (lastDmSeen.get(f.userId) ?? 0) <= 60000) continue
@@ -601,6 +631,8 @@ export async function unfriend(userId: string): Promise<void> {
   getP2P()?.leaveDmRoom(userId)
   void getP2P()?.stopFriendRequest(userId).catch(() => {})
   lastSeen.delete(userId)
+  lastDmSeen.delete(userId)
+  lastDmRejoin.delete(userId)
   s.removeRequest(userId)
   s.setTyping(userId, 0)
   s.removeFriend(userId)

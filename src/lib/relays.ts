@@ -10,7 +10,7 @@
 
 import { APP_ID } from './rooms'
 
-const SIGNAL_RELAYS = [
+export const SIGNAL_RELAYS = [
   'wss://nos.lol',
   'wss://relay.primal.net',
   'wss://relay.snort.social',
@@ -32,7 +32,7 @@ export interface TurnServer {
 
 export interface RoomOpts {
   appId: string
-  relayConfig: { urls: string[]; redundancy: number }
+  relayConfig: { urls: string[] }
   turnConfig?: TurnServer[]
   rtcConfig?: { iceTransportPolicy?: RTCIceTransportPolicy; iceServers?: Array<{ urls: string | string[] }> }
 }
@@ -64,10 +64,11 @@ export function roomOpts(t: {
 }): RoomOpts {
   const opts: RoomOpts = {
     appId: APP_ID,
-    // 7-of-11 redundancy: every signaling message goes to 7 relays, not all
-    // 11 — halves per-peer relay load while any-common-relay discovery still
-    // holds (two users share 7 relays with ~99.99% probability).
-    relayConfig: { urls: SIGNAL_RELAYS, redundancy: 7 },
+    // Every relay is used for every room. (Trystero's `redundancy` only
+    // applies when `urls` is omitted — `urls` wins outright and all 11
+    // sockets are used, which is exactly what we want: discovery only
+    // needs ONE relay both peers can publish to and subscribe on.)
+    relayConfig: { urls: SIGNAL_RELAYS },
   }
   if (t.turnUrl.trim()) {
     opts.turnConfig = [
