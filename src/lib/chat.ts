@@ -694,8 +694,8 @@ export function bindChat(
           if (!blob || blob.size <= 0 || blob.size > PROF_MAX_BYTES) return
           await mod.savePeerBlob(from, msg.kind, blob)
           const next = {
-            themePrimary: cached?.themePrimary ?? '#7c6cff',
-            themeAccent: cached?.themeAccent ?? '#3ddc84',
+            themePrimary: cached?.themePrimary ?? '#255a41',
+            themeAccent: cached?.themeAccent ?? '#80c776',
             nameStyle: cached?.nameStyle ?? 'default',
             bio: cached?.bio ?? '',
             avatarMime: msg.kind === 'avatar' ? entry.mime : (cached?.avatarMime ?? null),
@@ -771,8 +771,8 @@ export function bindChat(
           // image means "removed", so unversioned gaps keep the cached look.
           const unversioned = rev === 0
           const profile = {
-            themePrimary: hex(msg.themePrimary, '#7c6cff'),
-            themeAccent: hex(msg.themeAccent, '#3ddc84'),
+            themePrimary: hex(msg.themePrimary, '#255a41'),
+            themeAccent: hex(msg.themeAccent, '#80c776'),
             nameStyle: typeof msg.nameStyle === 'string' ? msg.nameStyle.slice(0, 32) : 'default',
             bio: typeof msg.bio === 'string' ? msg.bio.slice(0, 200) : (unversioned ? (cached?.bio ?? '') : ''),
             avatarMime: avatarBlob?.type ?? avatarPending ?? (unversioned ? (cached?.avatarMime ?? null) : null),
@@ -1030,7 +1030,7 @@ export function bindChat(
     opts: SendFileOpts = {},
   ): Promise<string | null> {
     if (blob.size <= 0) return 'That file is empty.'
-    if (blob.size > MAX_FILE_BYTES) return 'Files are capped at 25 MB for now.'
+    if (blob.size > MAX_FILE_BYTES) return 'Files are capped at 100 MB for now.'
     const safeName = name.slice(0, 255) || 'file'
     const fileId = crypto.randomUUID()
     const thumb = await makeThumb(blob).catch(() => undefined)

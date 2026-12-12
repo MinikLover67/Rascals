@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { toastSuccess } from '../lib/feedback'
 import { getGroupChat } from '../lib/session'
 import { useApp } from '../store/app'
 
@@ -27,6 +28,7 @@ export default function NewGroupModal({
       const api = getGroupChat()
       if (!api) throw new Error('Chat not ready yet.')
       const id = await api.createGroup(name.trim(), picked)
+      toastSuccess('Group created', name.trim())
       onCreated(id)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create group.')
@@ -55,7 +57,7 @@ export default function NewGroupModal({
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. weekend crew"
           autoFocus
-          className="mt-2 w-full rounded-lg border border-rascal-line bg-rascal-bg px-3 py-2 text-sm outline-none focus:border-rascal-accent"
+          className="mt-2 w-full rounded-md border border-rascal-line bg-rascal-bg px-3 py-2 text-sm outline-none focus:border-rascal-primary"
         />
         <div className="mt-4 text-xs text-rascal-dim">
           Invite friends ({picked.length} picked)
@@ -67,13 +69,13 @@ export default function NewGroupModal({
           {friends.map((f) => (
             <label
               key={f.userId}
-              className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5"
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-rascal-el"
             >
               <input
                 type="checkbox"
                 checked={picked.includes(f.userId)}
                 onChange={() => toggle(f.userId)}
-                className="accent-[#7c6cff]"
+                className="h-4 w-4 accent-rascal-accent"
               />
               <span
                 className={`h-2.5 w-2.5 rounded-full ${f.online ? 'bg-rascal-green' : 'bg-rascal-dim/40'}`}
@@ -82,11 +84,11 @@ export default function NewGroupModal({
             </label>
           ))}
         </div>
-        {error && <p className="mt-3 text-xs text-red-300">{error}</p>}
+        {error && <p className="mt-3 text-xs text-rascal-red">{error}</p>}
         <button
           onClick={() => void create()}
           disabled={busy || !name.trim() || picked.length === 0}
-          className="mt-4 w-full rounded-lg bg-rascal-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="mt-4 w-full rounded-md bg-rascal-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
         >
           {busy ? 'Creating...' : 'Create group'}
         </button>

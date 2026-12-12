@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { getGroupChat } from '../lib/session'
 import { useApp } from '../store/app'
 import { shortUid } from '../lib/format'
+import { PeerAvatar } from './Avatar'
+import ProfileModal from './ProfileModal'
 
 export default function GroupInfoModal({
   groupId,
@@ -20,6 +22,7 @@ export default function GroupInfoModal({
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [profileUid, setProfileUid] = useState<string | null>(null)
 
   if (!group) return null
   const nameOf = (uid: string): string =>
@@ -77,19 +80,28 @@ export default function GroupInfoModal({
         </div>
         <div className="mt-3 max-h-56 space-y-1 overflow-y-auto scroll-thin">
           {group.members.map((uid) => (
-            <div key={uid} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5">
-              <span className="flex-1 truncate text-sm">
+            <div key={uid} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-rascal-el">
+              <button
+                type="button"
+                onClick={() => setProfileUid(uid)}
+                aria-label={`View ${nameOf(uid)} profile`}
+                title="View profile"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left"
+              >
+                <PeerAvatar userId={uid} name={nameOf(uid)} size={28} />
+                <span className="truncate text-sm">
                 {nameOf(uid)}
                 {uid === group.creator && (
-                  <span className="ml-2 rounded bg-rascal-accent/25 px-1.5 py-0.5 text-[10px] text-rascal-accent">
+                  <span className="ml-2 rounded bg-rascal-accent/25 px-1.5 py-0.5 text-[11px] text-rascal-accent-text">
                     admin
                   </span>
                 )}
-              </span>
+                </span>
+              </button>
               {isAdmin && !managedBy && uid !== myId && (
                 <button
                   onClick={() => void remove(uid)}
-                  className="rounded px-1.5 text-xs text-rascal-dim hover:text-red-300"
+                  className="rounded px-1.5 text-xs text-rascal-dim hover:text-rascal-red"
                 >
                   remove
                 </button>
@@ -103,14 +115,14 @@ export default function GroupInfoModal({
               <button
                 onClick={() => setAdding(true)}
                 disabled={candidates.length === 0}
-                className="w-full rounded-lg border border-dashed border-rascal-line px-3 py-1.5 text-sm text-rascal-dim hover:border-rascal-accent hover:text-rascal-text disabled:opacity-40"
+                className="w-full rounded-md border border-dashed border-rascal-line px-3 py-1.5 text-sm text-rascal-dim hover:border-rascal-accent hover:text-rascal-text disabled:opacity-40"
               >
                 {candidates.length === 0 ? 'All friends already here' : 'Add a friend'}
               </button>
             ) : (
               <div className="space-y-1">
                 {candidates.map((f) => (
-                  <div key={f.userId} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-white/5">
+                  <div key={f.userId} className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-rascal-el">
                     <span className="flex-1 truncate text-sm">{f.displayName}</span>
                     <button
                       onClick={() => void add(f.userId)}
@@ -128,11 +140,12 @@ export default function GroupInfoModal({
             )}
           </div>
         )}
-        {error && <p className="mt-3 text-xs text-red-300">{error}</p>}
+        {error && <p className="mt-3 text-xs text-rascal-red">{error}</p>}
+        {profileUid && <ProfileModal userId={profileUid} onClose={() => setProfileUid(null)} />}
         {!managedBy && (
           <button
             onClick={() => void leave()}
-            className="mt-4 w-full rounded-lg bg-white/5 px-3 py-2 text-sm text-red-300 hover:bg-white/10"
+            className="mt-4 w-full rounded-md bg-rascal-el px-3 py-2 text-sm text-rascal-red hover:bg-rascal-el"
           >
             Leave group
           </button>

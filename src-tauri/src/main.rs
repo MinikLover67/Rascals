@@ -278,8 +278,8 @@ async fn not_found() -> impl IntoResponse {
 
 // ── QR: native SVG generation ─────────────────────────────────────────────
 // Desktop QRs (pairing, invite) are generated in Rust — one less JS
-// dependency doing pixel work. White modules on transparent, 1-module
-// margin, same look as the old JS output; browsers keep the JS fallback
+// dependency doing pixel work. Ink modules on a white ground, 1-module
+// margin, same look as the JS output; browsers keep the JS fallback
 // (src/lib/qr.ts). Decode round-trip verified by scripts/qr-check.
 fn render_qr_svg(text: &str) -> Result<String, String> {
     let code = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::M)
@@ -287,14 +287,14 @@ fn render_qr_svg(text: &str) -> Result<String, String> {
     let w = code.width();
     let mut svg = String::with_capacity(w * w * 24 + 128);
     svg.push_str(&format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {v} {v}\">",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {v} {v}\"><rect x=\"0\" y=\"0\" width=\"{v}\" height=\"{v}\" fill=\"#ffffff\"/>",
         v = w + 2
     ));
     for y in 0..w {
         for x in 0..w {
             if code[(x, y)] == qrcode::Color::Dark {
                 svg.push_str(&format!(
-                    "<rect x=\"{}\" y=\"{}\" width=\"1\" height=\"1\" fill=\"#ffffff\"/>",
+                    "<rect x=\"{}\" y=\"{}\" width=\"1\" height=\"1\" fill=\"#0f0d0c\"/>",
                     x + 1,
                     y + 1
                 ));

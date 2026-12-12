@@ -13,6 +13,8 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // Keep Vite from watching Cargo output (EBUSY on Windows; pure noise).
+    watch: { ignored: ['**/src-tauri/**'] },
   },
   envPrefix: ['VITE_', 'TAURI_'],
   build: {

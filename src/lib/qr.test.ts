@@ -6,6 +6,8 @@ describe('qrSvg', () => {
     const svg = await qrSvg('rascals://pair/abc123')
     expect(svg).toContain('<svg')
     expect(svg).toContain('</svg>')
+    // Ink modules on white — white-on-transparent was invisible on the light UI.
+    expect(svg).toContain('#0f0d0c')
   })
 
   it('renders a different module count for different payloads', async () => {

@@ -409,7 +409,7 @@ export function bindGroupChat(
     opts: SendFileOpts = {},
   ): Promise<string | null> {
     if (blob.size <= 0) return 'That file is empty.'
-    if (blob.size > MAX_FILE_BYTES) return 'Files are capped at 25 MB for now.'
+    if (blob.size > MAX_FILE_BYTES) return 'Files are capped at 100 MB for now.'
     const groupId = gidOf(chatKey)
     const g = groupOf(groupId)
     if (!g || !isMember(g, me)) return 'You are not in that group.'

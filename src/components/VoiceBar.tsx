@@ -52,11 +52,11 @@ export default function VoiceBar() {
     <div className="flex shrink-0 items-center gap-2 border-t border-rascal-line bg-rascal-panel px-4 py-2">
       <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rascal-green" />
       <span className="min-w-0 flex-1 truncate text-xs font-semibold">{label}</span>
-      {err && <span className="max-w-48 truncate text-[11px] text-red-300" title={err}>{err}</span>}
+      {err && <span className="max-w-48 truncate text-[11px] text-rascal-red" title={err}>{err}</span>}
       <button
         onClick={() => api?.setMuted(!voice.muted)}
         title={voice.muted ? 'Unmute' : 'Mute'}
-        className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${voice.muted ? 'bg-red-400/20 text-red-300' : 'bg-white/5 hover:bg-white/10'}`}
+        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.muted ? 'bg-rascal-el text-rascal-text' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         {voice.muted ? <MicOff size={14} /> : <Mic size={14} />}
         {voice.muted ? 'Unmute' : 'Mute'}
@@ -64,7 +64,7 @@ export default function VoiceBar() {
       <button
         onClick={() => api?.setDeafened(!voice.deafened)}
         title={voice.deafened ? 'Undeafen' : 'Deafen (silence everyone)'}
-        className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${voice.deafened ? 'bg-red-400/20 text-red-300' : 'bg-white/5 hover:bg-white/10'}`}
+        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.deafened ? 'bg-rascal-el text-rascal-text' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         {voice.deafened ? <VolumeX size={14} /> : <Volume2 size={14} />}
         {voice.deafened ? 'Undeafen' : 'Deafen'}
@@ -72,7 +72,7 @@ export default function VoiceBar() {
       <button
         onClick={() => void toggleCamera()}
         title={voice.camOn ? 'Turn camera off' : 'Turn on your camera'}
-        className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${voice.camOn ? 'bg-rascal-accent text-white' : 'bg-white/5 hover:bg-white/10'}`}
+        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.camOn ? 'bg-rascal-accent text-white' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         {voice.camOn ? <VideoOff size={14} /> : <Video size={14} />}
         {voice.camOn ? 'Cam on' : 'Camera'}
@@ -80,7 +80,7 @@ export default function VoiceBar() {
       <button
         onClick={() => void toggleShare()}
         title={voice.sharing ? 'Stop sharing' : 'Share your screen'}
-        className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${voice.sharing ? 'bg-rascal-accent text-white' : 'bg-white/5 hover:bg-white/10'}`}
+        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.sharing ? 'bg-rascal-accent text-white' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         <ScreenShare size={14} />
         {voice.sharing ? 'Sharing...' : 'Share'}
@@ -92,7 +92,7 @@ export default function VoiceBar() {
         }}
         title="Leave"
         data-testid="leave-call"
-        className="flex items-center gap-1.5 rounded-lg bg-red-500/80 px-3 py-1 text-xs font-semibold text-white hover:bg-red-500"
+        className="flex items-center gap-1.5 rounded-md bg-[#FDECEA] px-3 py-1 text-xs font-semibold text-rascal-red transition-colors hover:bg-rascal-el"
       >
         <PhoneOff size={14} />
         Leave

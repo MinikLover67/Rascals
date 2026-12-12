@@ -1,5 +1,5 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { onboard } from './helpers'
+import { onboard, openHomeSidebar } from './helpers'
 
 export interface PeerPair {
   ctxA: BrowserContext
@@ -22,13 +22,17 @@ export async function connectPeers(browser: Browser, timeout = 60_000): Promise<
   await onboard(pageA, 'Alice')
   await onboard(pageB, 'Bob')
 
+  await openHomeSidebar(pageA)
   await pageA.getByTestId('show-code').click()
   const code = (await pageA.getByTestId('invite-code').textContent())?.trim() ?? ''
   expect(code).not.toBe('')
+  await pageA.keyboard.press('Escape')
 
-  await pageB.getByTestId('add-input').fill(code)
-  await pageB.getByTestId('add-button').click()
+  await pageB.getByRole('button', { name: 'Add friend' }).click()
+  await pageB.getByTestId('friends-add-input').fill(code)
+  await pageB.getByTestId('friends-add-button').click()
 
+  await pageA.getByRole('button', { name: /Pending/ }).click()
   await expect(pageA.getByTestId('request-in')).toBeVisible({ timeout })
   await pageA.getByTestId('accept-request').click()
   await expect(pageB.getByTestId('friend-row')).toBeVisible({ timeout })

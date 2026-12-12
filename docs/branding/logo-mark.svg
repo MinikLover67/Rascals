@@ -1,25 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Rascals logo">
   <title>Rascals</title>
-  <defs>
-    <radialGradient id="m-tile" cx="0.5" cy="0.08" r="1.15">
-      <stop offset="0" stop-color="#2a2450"/>
-      <stop offset="0.35" stop-color="#171522"/>
-      <stop offset="1" stop-color="#08080a"/>
-    </radialGradient>
-  </defs>
-  <rect width="256" height="256" rx="57" fill="url(#m-tile)"/>
-  <!-- friend's bubble, behind: accent purple, tail bottom-right -->
-  <g fill="#7c6cff">
-    <rect x="126" y="106" width="96" height="74" rx="26"/>
-    <path d="M180 176 L180 212 L212 176 Z"/>
+  <rect width="256" height="256" rx="56" fill="#FFFFFF"/>
+  <g transform="translate(44,28) scale(8)">
+    <path d="M3 4h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-3l-3 3v-3h-2a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z" fill="#255A41"/>
+    <path d="M11 8h6a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-2l-3 3v-3h-1a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z" fill="#80C776" opacity="0.8"/>
   </g>
-  <!-- your bubble, front: white, tail bottom-left -->
-  <g fill="#ffffff">
-    <rect x="34" y="50" width="126" height="94" rx="32"/>
-    <path d="M76 138 L76 186 L130 138 Z"/>
-  </g>
-  <!-- typing dots -->
-  <circle cx="74" cy="97" r="9" fill="#141221"/>
-  <circle cx="100" cy="97" r="9" fill="#141221"/>
-  <circle cx="126" cy="97" r="9" fill="#141221"/>
 </svg>

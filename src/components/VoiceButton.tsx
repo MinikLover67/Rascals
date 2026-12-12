@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Mic } from 'lucide-react'
+import { Mic, Send, X } from 'lucide-react'
 import { chatFor } from '../lib/chatapi'
 import { fmtDuration } from '../lib/format'
+import Waveform from './Waveform'
+import { RingLoader } from './Loaders'
 
 const MAX_SECONDS = 300
+const LEVEL_BARS = 28
 
 function pickMime(): string {
   const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
@@ -22,18 +25,53 @@ export default function VoiceButton({ chatKey }: { chatKey: string }) {
   const [seconds, setSeconds] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [levels, setLevels] = useState<number[]>([])
   const recRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const timerRef = useRef<number | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const ctxRef = useRef<AudioContext | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const historyRef = useRef<number[]>([])
 
   useEffect(
     () => () => {
       if (timerRef.current) window.clearInterval(timerRef.current)
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
       streamRef.current?.getTracks().forEach((t) => t.stop())
+      void ctxRef.current?.close().catch(() => {})
     },
     [],
   )
+
+  function startMeter(stream: MediaStream) {
+    try {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!Ctx) return
+      const ctx = new Ctx()
+      const source = ctx.createMediaStreamSource(stream)
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 512
+      source.connect(analyser)
+      ctxRef.current = ctx
+      const data = new Uint8Array(analyser.fftSize)
+      const tick = () => {
+        analyser.getByteTimeDomainData(data)
+        let sum = 0
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128
+          sum += v * v
+        }
+        const level = Math.min(1, Math.sqrt(sum / data.length) * 3.2)
+        historyRef.current = [...historyRef.current.slice(-(LEVEL_BARS - 1)), level]
+        setLevels([...historyRef.current])
+        rafRef.current = requestAnimationFrame(tick)
+      }
+      rafRef.current = requestAnimationFrame(tick)
+    } catch {
+      // Meter is decorative feedback; recording still works without it.
+    }
+  }
 
   async function start() {
     setError(null)
@@ -49,7 +87,10 @@ export default function VoiceButton({ chatKey }: { chatKey: string }) {
       rec.start(250)
       recRef.current = rec
       setSeconds(0)
+      historyRef.current = []
+      setLevels([])
       setRecording(true)
+      startMeter(stream)
       timerRef.current = window.setInterval(() => {
         setSeconds((s) => {
           if (s + 1 >= MAX_SECONDS) {
@@ -65,14 +106,15 @@ export default function VoiceButton({ chatKey }: { chatKey: string }) {
   }
 
   function cleanup() {
-    if (timerRef.current) {
-      window.clearInterval(timerRef.current)
-      timerRef.current = null
-    }
+    if (timerRef.current) window.clearInterval(timerRef.current)
+    if (rafRef.current) cancelAnimationFrame(rafRef.current)
     streamRef.current?.getTracks().forEach((t) => t.stop())
+    void ctxRef.current?.close().catch(() => {})
+    ctxRef.current = null
     streamRef.current = null
     recRef.current = null
     setRecording(false)
+    setLevels([])
   }
 
   async function stop(send: boolean) {
@@ -122,24 +164,36 @@ export default function VoiceButton({ chatKey }: { chatKey: string }) {
           disabled={busy}
           title="Record a voice message"
           aria-label="Record a voice message"
-          className="rounded-xl border border-rascal-line bg-rascal-panel px-3 py-2 text-rascal-dim hover:text-rascal-text disabled:opacity-40"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text disabled:opacity-40"
         >
-          <Mic size={18} />
+          {busy ? <RingLoader /> : <Mic size={16} strokeWidth={1.75} />}
         </button>
-        {error && <span className="mt-1 text-[10px] text-red-300">{error}</span>}
+        {error && <span className="mt-1 text-[11px] text-rascal-red">{error}</span>}
       </div>
     )
   }
 
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-red-400/40 bg-rascal-panel px-3 py-2">
-      <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-400" />
-      <span className="font-mono text-sm">{fmtDuration(seconds)}</span>
-      <button onClick={() => void stop(true)} className="rounded-lg bg-rascal-accent px-2.5 py-1 text-xs font-semibold text-white">
-        Send
+    <div data-testid="voice-recording" className="flex items-center gap-2 rounded-xl border border-rascal-line bg-rascal-panel px-3 py-2">
+      <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rascal-accent" aria-hidden="true" />
+      <span className="num shrink-0 font-mono text-sm">{fmtDuration(seconds)}</span>
+      <Waveform liveLevels={levels} label="Recording level" />
+      <button
+        onClick={() => void stop(true)}
+        disabled={busy}
+        aria-label="Send voice message"
+        title="Send voice message"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-rascal-accent text-white transition-colors hover:bg-rascal-primary hover:text-rascal-text disabled:opacity-40"
+      >
+        <Send size={14} strokeWidth={2.5} />
       </button>
-      <button onClick={cancel} className="rounded-lg bg-white/5 px-2.5 py-1 text-xs text-rascal-dim hover:text-rascal-text">
-        Drop
+      <button
+        onClick={cancel}
+        aria-label="Discard recording"
+        title="Discard recording"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+      >
+        <X size={16} strokeWidth={1.75} />
       </button>
     </div>
   )

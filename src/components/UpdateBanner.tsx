@@ -28,10 +28,10 @@ export default function UpdateBanner() {
         <strong>Rascals v{update.version} available.</strong>
         {update.notes && <span className="text-rascal-dim"> {update.notes.slice(0, 120)}</span>}
       </span>
-      {err && <span className="max-w-48 truncate text-[11px] text-red-300" title={err}>{err}</span>}
+      {err && <span className="max-w-48 truncate text-[11px] text-rascal-red" title={err}>{err}</span>}
       <button
         onClick={() => dismissUpdate()}
-        className="rounded-md px-2 py-1 text-xs text-rascal-dim hover:bg-white/5 hover:text-rascal-text"
+        className="rounded-md px-2 py-1 text-xs text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
       >
         Later
       </button>

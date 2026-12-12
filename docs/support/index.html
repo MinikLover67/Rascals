@@ -10,8 +10,6 @@
     --bg: #0b0b0e; --panel: #101014; --line: #232329; --text: #e8e9ee;
     --dim: #9aa0ab; --accent: #7c6cff; --accent2: #9b8bff; --green: #3ddc84;
     --amber: #f5b545; --red: #ff5c5c;
-    /* logo tile: hero black in dark, accent in light (see media query) */
-    --mark-tile-a: #16161c; --mark-tile-b: #0a0a0e;
   }
   /* Light theme: follow the app's light tokens + accent-colored logo tile,
      so the page matches the in-app Support look on light systems. */
@@ -21,8 +19,6 @@
       --bg: #f3f0fc; --panel: #ffffff; --line: #e3dcf7; --text: #241b3a;
       --dim: #6b5f8a; --accent: #7a4ff0; --accent2: #6d4fe8;
       --green: #16a05a; --amber: #a86a00; --red: #d64550;
-      --mark-tile-a: color-mix(in srgb, var(--accent) 78%, white);
-      --mark-tile-b: var(--accent);
     }
   }
   * { box-sizing: border-box; }
@@ -116,25 +112,11 @@
   <header>
     <svg class="logo" viewBox="0 0 256 256" role="img" aria-label="Rascals logo">
       <title>Rascals</title>
-      <defs>
-        <mask id="sup-holes">
-          <rect width="256" height="256" fill="white"/>
-          <circle cx="96" cy="96" r="11" fill="black"/>
-          <circle cx="160" cy="160" r="14" fill="black"/>
-        </mask>
-        <linearGradient id="sup-tile" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="var(--mark-tile-a)"/>
-          <stop offset="1" stop-color="var(--mark-tile-b)"/>
-        </linearGradient>
-      </defs>
-      <rect width="256" height="256" rx="56" fill="url(#sup-tile)"/>
-      <g mask="url(#sup-holes)">
-        <path d="M96 96 L160 160" stroke="#ffffff" stroke-width="30" stroke-linecap="round" fill="none"/>
-        <circle cx="96" cy="96" r="40" fill="#ffffff"/>
-        <circle cx="160" cy="160" r="40" fill="#ffffff"/>
+      <rect width="256" height="256" rx="56" fill="#FFFFFF"/>
+      <g transform="translate(44,28) scale(8)">
+        <path d="M3 4h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-3l-3 3v-3h-2a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z" fill="#255A41"/>
+        <path d="M11 8h6a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-2l-3 3v-3h-1a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z" fill="#80C776" opacity="0.8"/>
       </g>
-      <circle cx="190" cy="130" r="20" fill="#ffffff" opacity="0.18"/>
-      <circle cx="190" cy="130" r="12" fill="#ffffff"/>
     </svg>
     <h1>Support</h1>
     <p class="tag">Tell us what's wrong — or fix it yourself in a minute.</p>

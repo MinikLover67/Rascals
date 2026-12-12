@@ -6,7 +6,8 @@
     "dist-single/**",
     "docs/web-beta/**",
     "single-file/**",
-    "node_modules/**"
+    "node_modules/**",
+    ".local-repair-backup/**"
   ],
   "rules": {
     "react/rules-of-hooks": "error",

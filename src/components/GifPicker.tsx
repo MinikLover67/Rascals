@@ -108,12 +108,12 @@ export default function GifPicker({
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
                 placeholder="Tenor API key"
-                className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-accent"
+                className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-primary"
               />
               <button
                 onClick={saveKey}
                 disabled={!keyInput.trim()}
-                className="rounded-lg bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+                className="rounded-md bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
               >
                 Save
               </button>
@@ -128,12 +128,12 @@ export default function GifPicker({
                 onKeyDown={(e) => e.key === 'Enter' && void search()}
                 placeholder="Search Tenor..."
                 autoFocus
-                className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-accent"
+                className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-primary"
               />
               <button
                 onClick={() => void search()}
                 disabled={busy || !query.trim()}
-                className="rounded-lg bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
+                className="rounded-md bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
               >
                 {busy ? '...' : 'Go'}
               </button>
@@ -145,7 +145,7 @@ export default function GifPicker({
                     key={r.id}
                     onClick={() => void sendGif(r)}
                     disabled={sending !== null}
-                    className="overflow-hidden rounded-lg border border-rascal-line hover:border-rascal-accent disabled:opacity-50"
+                    className="overflow-hidden rounded-md border border-rascal-line hover:border-rascal-accent disabled:opacity-50"
                     title="Send this GIF (E2EE, like any image)"
                   >
                     <img src={r.preview} alt="GIF result" loading="lazy" className="h-20 w-full object-cover" />
@@ -161,7 +161,7 @@ export default function GifPicker({
             </button>
           </div>
         )}
-        {error && <p className="mt-3 text-xs text-red-300">{error}</p>}
+        {error && <p className="mt-3 text-xs text-rascal-red">{error}</p>}
         {sending && <p className="mt-3 text-xs text-rascal-dim">Sending GIF...</p>}
       </div>
     </div>

@@ -32,11 +32,11 @@ export default function IncomingCallModal() {
         </div>
           <h2 className="mt-3 truncate px-2 text-lg font-semibold">{call.peerName}</h2>
         <p className="mt-1 text-sm text-rascal-dim">Incoming voice call…</p>
-        {err && <p className="mt-2 text-xs text-red-300">{err}</p>}
+        {err && <p className="mt-2 text-xs text-rascal-red">{err}</p>}
         <div className="mt-4 flex gap-2">
           <button
             onClick={() => void getVoice()?.declineCall()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold hover:bg-white/15"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rascal-el px-3 py-2 text-sm font-semibold hover:bg-rascal-el"
           >
             <PhoneOff size={16} />
             Decline

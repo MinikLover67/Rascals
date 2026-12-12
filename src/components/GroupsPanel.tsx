@@ -3,69 +3,63 @@ import { Plus } from 'lucide-react'
 import { groupChatKey, unreadCount, useApp } from '../store/app'
 import NewGroupModal from './NewGroupModal'
 
-export default function GroupsPanel() {
+/** Groups section of the home sidebar, in the prototype's channel rows. */
+export default function GroupsPanel({ onNavigate, query = '' }: { onNavigate?: () => void; query?: string }) {
   const groups = useApp((s) => s.groups)
-  const groupOnline = useApp((s) => s.groupOnline)
   const selectedGroup = useApp((s) => s.selectedGroup)
   const selectGroup = useApp((s) => s.selectGroup)
   const messages = useApp((s) => s.messages)
   const lastRead = useApp((s) => s.lastRead)
   const [creating, setCreating] = useState(false)
 
-  const list = Object.values(groups).sort((a, b) => b.createdAt - a.createdAt)
+  const term = query.trim().toLowerCase()
+  const list = Object.values(groups)
+    .filter((g) => !term || g.name.toLowerCase().includes(term))
+    .sort((a, b) => b.createdAt - a.createdAt)
 
   return (
-    <div className="shrink-0 border-b border-rascal-line p-3">
-      <div className="flex items-center justify-between">
-        <div className="text-xs text-rascal-dim">
-          Groups
-        </div>
+    <div>
+      <div className="group flex items-center justify-between px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-rascal-muted">
+        Groups
         <button
           onClick={() => setCreating(true)}
           title="Start an encrypted group"
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-rascal-dim hover:bg-rascal-side hover:text-rascal-text"
+          aria-label="Create group"
+          className="grid h-5 w-5 place-items-center rounded-md text-rascal-muted opacity-0 transition-opacity hover:bg-rascal-el hover:text-rascal-text group-hover:opacity-100"
         >
-          <Plus size={14} strokeWidth={1.75} /> New
+          <Plus size={13} strokeWidth={2} />
         </button>
       </div>
-      {list.length === 0 && (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-rascal-dim">
-          Group chats are end-to-end encrypted with per-sender keys. Invite friends to start one.
-        </p>
-      )}
-      <div className="mt-1 max-h-44 overflow-y-auto scroll-thin">
+      <div className="px-2">
         {list.map((g) => {
           const key = groupChatKey(g.id)
           const unread = unreadCount(messages[key], lastRead[key])
-          const online = groupOnline[g.id] === true
+          const active = selectedGroup === g.id
           return (
-            <div
+            <button
               key={g.id}
-              onClick={() => selectGroup(g.id)}
-              className={`mt-1 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5 ${
-                selectedGroup === g.id ? 'bg-white/5' : ''
+              onClick={() => {
+                selectGroup(g.id)
+                onNavigate?.()
+              }}
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors max-sm:min-h-11 ${
+                active
+                  ? 'bg-rascal-accent-soft font-medium text-rascal-accent-text'
+                  : 'text-rascal-dim hover:bg-rascal-el hover:text-rascal-text'
               }`}
             >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
-                  online ? 'bg-rascal-accent' : 'bg-white/10 text-rascal-dim'
-                }`}
-              >
-                {g.name.slice(0, 1).toUpperCase()}
+              <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-rascal-el text-[9px] font-semibold text-rascal-dim">
+                {g.name.slice(0, 2).toUpperCase()}
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{g.name}</div>
-                <div className="truncate text-[10px] text-rascal-dim">
-                  {g.members.length} member{g.members.length === 1 ? '' : 's'}
-                  {online ? ' - someone online' : ''}
-                </div>
-              </div>
-              {unread > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-semibold text-white">
+              <span className="min-w-0 flex-1 truncate text-left">{g.name}</span>
+              {unread > 0 ? (
+                <span className="rounded-full bg-rascal-primary px-1.5 num text-[11px] font-semibold leading-[18px] text-rascal-text">
                   {unread > 99 ? '99+' : unread}
                 </span>
+              ) : (
+                <span className="text-[11px] text-rascal-muted">{g.members.length}</span>
               )}
-            </div>
+            </button>
           )
         })}
       </div>

@@ -1,72 +1,149 @@
 @import "tailwindcss";
 
 /* Rascals design tokens — paper and ink.
-   Dark is the default (data-theme="dark"); light overrides below.
-   The palette comes from the approved frontend prototype. */
+   Light only (no dark mode). The palette comes from the approved
+   frontend prototype; ch1/ch2/ch3 are its extra colour hunts. */
 
 @font-face {
-  font-family: "Montserrat";
-  src: url("./assets/fonts/Montserrat-Variable.ttf") format("truetype-variations");
-  font-weight: 100 900;
+  font-family: "Instrument Sans";
+  src: url("./assets/fonts/InstrumentSans-400.woff2") format("woff2");
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Montserrat";
-  src: url("./assets/fonts/Montserrat-Italic-Variable.ttf") format("truetype-variations");
-  font-weight: 100 900;
-  font-style: italic;
+  font-family: "Instrument Sans";
+  src: url("./assets/fonts/InstrumentSans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("./assets/fonts/InstrumentSans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("./assets/fonts/InstrumentSans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
   font-display: swap;
 }
 
 @theme {
-  --font-sans: "Inter", "Montserrat", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
 
-  /* One tinted neutral ramp, three text roles, one accent. */
-  --color-rascal-bg: #141413;
-  --color-rascal-panel: #242422;
-  --color-rascal-side: #1f1e1c;
-  --color-rascal-chat: #242422;
-  --color-rascal-rail: #1c1c1a;
-  --color-rascal-line: #3a3936;
-  --color-rascal-text: #f2f0eb;
-  --color-rascal-dim: #a8a49c;
+  /* Exact light palette from the approved HTML prototype. Dark mode is gone. */
+  --color-rascal-bg: #f2f4f2;
+  --color-rascal-panel: #ffffff;
+  --color-rascal-side: #ffffff;
+  --color-rascal-el: #e9ecef;
+  --color-rascal-chat: #f2f4f2;
+  --color-rascal-rail: #ffffff;
+  --color-rascal-line: #e6e6e6;
+  --color-rascal-text: #0f0d0c;
+  --color-rascal-dim: #484743;
   --color-rascal-muted: #6b6862;
-  --color-rascal-accent: #7c6cff;
-  --color-rascal-accent-soft: #262044;
-  --color-rascal-green: #8ea874;
-  --color-rascal-amber: #c99a4b;
-  --color-rascal-red: #d97757;
+  --color-rascal-accent: #255a41;
+  --color-rascal-accent-text: #255a41;
+  --color-rascal-accent-soft: #e9f6fe;
+  --color-rascal-primary: #80c776;
+  --color-rascal-green: #80c776;
+  --color-rascal-amber: #faad14;
+  --color-rascal-red: #d32f2f;
 
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  --shadow-panel: 0 1px 0 0 rgb(255 255 255 / 0.04), 0 12px 32px -16px rgb(0 0 0 / 0.7);
-  /* Neutralize generic Tailwind elevation so no component glows by default. */
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04);
   --shadow-lg: var(--shadow-panel);
   --shadow-xl: var(--shadow-panel);
 }
 
 [data-theme='light'] {
-  --color-rascal-bg: #faf9f5;
+  --color-rascal-bg: #f2f4f2;
   --color-rascal-panel: #ffffff;
-  --color-rascal-side: #f5f4ef;
-  --color-rascal-chat: #ffffff;
-  --color-rascal-rail: #f0efe9;
-  --color-rascal-line: #dcd9cf;
-  --color-rascal-text: #141413;
-  --color-rascal-dim: #6b6578;
-  --color-rascal-muted: #b0aea5;
-  --color-rascal-accent: #7a4ff0;
-  --color-rascal-accent-soft: #ece5ff;
-  --color-rascal-green: #5b7a43;
-  --color-rascal-amber: #9a6b12;
-  --color-rascal-red: #b54a3a;
-  --shadow-panel: 0 1px 0 0 rgb(0 0 0 / 0.02), 0 10px 28px -18px rgb(0 0 0 / 0.35);
+  --color-rascal-side: #ffffff;
+  --color-rascal-el: #e9ecef;
+  --color-rascal-chat: #f2f4f2;
+  --color-rascal-rail: #ffffff;
+  --color-rascal-line: #e6e6e6;
+  --color-rascal-text: #0f0d0c;
+  --color-rascal-dim: #484743;
+  --color-rascal-muted: #6b6862;
+  --color-rascal-accent: #255a41;
+  --color-rascal-accent-text: #255a41;
+  --color-rascal-accent-soft: #e9f6fe;
+  --color-rascal-primary: #80c776;
+  --color-rascal-green: #80c776;
+  --color-rascal-amber: #faad14;
+  --color-rascal-red: #d32f2f;
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+[data-theme='ch1'] {
+  --color-rascal-bg: #fff3e7;
+  --color-rascal-panel: #ffffff;
+  --color-rascal-side: #ffffff;
+  --color-rascal-el: #f5e6d9;
+  --color-rascal-chat: #fff3e7;
+  --color-rascal-rail: #ffffff;
+  --color-rascal-line: #eecac1;
+  --color-rascal-text: #3c4d3e;
+  --color-rascal-dim: #527553;
+  --color-rascal-muted: #6b6862;
+  --color-rascal-accent: #3c4d3e;
+  --color-rascal-accent-text: #3c4d3e;
+  --color-rascal-accent-soft: #e9f0e9;
+  --color-rascal-primary: #527553;
+  --color-rascal-green: #527553;
+  --color-rascal-amber: #d4a34b;
+  --color-rascal-red: #c45a4a;
+}
+
+[data-theme='ch2'] {
+  --color-rascal-bg: #fbfdd8;
+  --color-rascal-panel: #ffffff;
+  --color-rascal-side: #ffffff;
+  --color-rascal-el: #f0f2c4;
+  --color-rascal-chat: #fbfdd8;
+  --color-rascal-rail: #ffffff;
+  --color-rascal-line: #cfd661;
+  --color-rascal-text: #324e90;
+  --color-rascal-dim: #2b6b93;
+  --color-rascal-muted: #4a6f8a;
+  --color-rascal-accent: #324e90;
+  --color-rascal-accent-text: #324e90;
+  --color-rascal-accent-soft: #e6f0f7;
+  --color-rascal-primary: #53a2c7;
+  --color-rascal-green: #324e90;
+  --color-rascal-amber: #d4a34b;
+  --color-rascal-red: #c45a4a;
+}
+
+[data-theme='ch3'] {
+  --color-rascal-bg: #f7eee5;
+  --color-rascal-panel: #ffffff;
+  --color-rascal-side: #ffffff;
+  --color-rascal-el: #efe2d9;
+  --color-rascal-chat: #f7eee5;
+  --color-rascal-rail: #ffffff;
+  --color-rascal-line: #ddaead;
+  --color-rascal-text: #713b4b;
+  --color-rascal-dim: #945064;
+  --color-rascal-muted: #7d6165;
+  --color-rascal-accent: #713b4b;
+  --color-rascal-accent-text: #713b4b;
+  --color-rascal-accent-soft: #f4e6e8;
+  --color-rascal-primary: #a65f70;
+  --color-rascal-green: #713b4b;
+  --color-rascal-amber: #d4a34b;
+  --color-rascal-red: #c45a4a;
 }
 
 :root {
-  --accent-ink: #141413;
-}
-[data-theme='light'] {
+  /* The green fills always take white ink. */
   --accent-ink: #ffffff;
 }
 
@@ -76,10 +153,11 @@ body,
   height: 100%;
 }
 
-:root {
-  color-scheme: dark;
-}
-[data-theme='light'] {
+:root,
+[data-theme='light'],
+[data-theme='ch1'],
+[data-theme='ch2'],
+[data-theme='ch3'] {
   color-scheme: light;
 }
 
@@ -92,17 +170,17 @@ body,
   background-color: rgb(255 255 255 / 0.2);
   color: #fff;
 }
-[data-theme='light'] .rail-chip {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .rail-chip {
   background-color: rgb(20 19 19 / 0.06);
   color: var(--color-rascal-dim);
 }
-[data-theme='light'] .rail-chip:hover {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .rail-chip:hover {
   background-color: rgb(20 19 19 / 0.11);
   color: var(--color-rascal-text);
 }
 
 /* The title bar shares the rail surface, so its white ink flips in light mode. */
-[data-theme='light'] [data-tauri-drag-region] {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) [data-tauri-drag-region] {
   color: var(--color-rascal-text);
 }
 
@@ -119,13 +197,21 @@ body,
   --mark-ink: #141413;
 }
 
+/* One number format across the app: counts, times and codes align. */
+code,
+time,
+.msg .at,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
 body {
   margin: 0;
   background: var(--color-rascal-bg);
   color: var(--color-rascal-text);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.43;
   letter-spacing: 0;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
@@ -152,21 +238,18 @@ body {
 }
 
 .scroll-thin::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 .scroll-thin::-webkit-scrollbar-track {
   background: transparent;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
   background: var(--color-rascal-line);
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
+  border-radius: 99px;
 }
 .scroll-thin::-webkit-scrollbar-thumb:hover {
-  background: var(--color-rascal-dim);
-  background-clip: padding-box;
+  background: var(--color-rascal-line);
 }
 .scroll-thin {
   scrollbar-width: thin;
@@ -197,6 +280,11 @@ button.bg-rascal-accent {
   animation: card-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Reduced motion: no slides/springs — short cross-fades instead (Apple HIG). */
+@keyframes card-pop-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -204,6 +292,9 @@ button.bg-rascal-accent {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .card-pop {
+    animation: card-pop-fade 0.12s ease both !important;
   }
 }
 
@@ -214,105 +305,169 @@ button.bg-rascal-accent {
 }
 button:focus-visible,
 a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
 [role="button"]:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--color-rascal-accent);
+  outline-color: var(--color-rascal-primary);
+  outline-style: solid;
+  outline-width: 2px;
   outline-offset: 2px;
   border-radius: inherit;
 }
 
-/* Glass modes remain opt-in from Settings → Appearance. */
-[data-bg-glass='1'] .bg-rascal-panel {
-  background-color: color-mix(in srgb, var(--color-rascal-panel) 80%, transparent);
-}
-[data-bg-glass='1'] .bg-rascal-rail {
-  background-color: color-mix(in srgb, var(--color-rascal-rail) 80%, transparent);
-}
-[data-bg-glass='1'] .bg-rascal-bg\/50 {
-  background-color: color-mix(in srgb, var(--color-rascal-bg) 60%, transparent);
-}
-[data-bg-glass='1'] .fixed.z-50 .bg-rascal-panel {
-  background-color: color-mix(in srgb, var(--color-rascal-panel) 96%, transparent);
-}
-html[data-bg-acrylic='1'] body,
-html[data-bg-acrylic='1'] #root,
-html[data-bg-acrylic='1'] #root > .bg-rascal-bg {
-  background: transparent;
-}
-html[data-bg-acrylic='1'] .bg-rascal-panel {
-  background-color: color-mix(in srgb, var(--color-rascal-panel) 62%, transparent);
-}
-html[data-bg-acrylic='1'] .bg-rascal-rail {
-  background-color: color-mix(in srgb, var(--color-rascal-rail) 58%, transparent);
+/* Quiet dotted texture behind the message feed, like the prototype. */
+.feed-dots {
+  background-image: radial-gradient(var(--color-rascal-line) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-/* Quiet, consistent copy. */
-.uppercase-tracked {
-  text-transform: none;
-  letter-spacing: 0;
+/* Qoder-inspired workspace layer (light sage, same HTML palette):
+   sage-tinted sidebar surface and a very subtle green wash in the feed. */
+.qoder-sidebar {
+  background-color: #f4f8f1;
+}
+
+
+/* Loader set: leapfrog dots + ring-to-check pop (21st xevrion-inspired). */
+@keyframes loader-leap {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.loader-dot {
+  animation: loader-leap 1.1s ease-in-out infinite;
+}
+@keyframes loader-check-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.loader-check {
+  animation: loader-check-pop 0.18s ease-out both;
+}
+
+/* Fenced code block (21st Astryx-inspired), rendered by lib/md.ts. */
+.code-block {
+  margin: 2px 0 6px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: #141413;
+  color: #f2f0eb;
+  text-align: left;
+}
+.code-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.04);
+  font-size: 11px;
+  color: #a8a49c;
+}
+.code-block-copy {
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f2f0eb;
+  background: rgb(255 255 255 / 0.08);
+  cursor: pointer;
+}
+.code-block-copy:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+.code-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.code-block .tok-kw { color: #80c776; }
+.code-block .tok-str { color: #e8b64c; }
+.code-block .tok-com { color: #838280; }
+.code-block .tok-num { color: #9ec9ee; }
+/* ===== COMPONENT RECIPES (from the approved prototype) ===== */
+.status-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--color-rascal-panel);
+  background: var(--color-rascal-muted);
+  z-index: 2;
+}
+.status-dot.online {
+  background: var(--color-rascal-primary);
+}
+.status-dot.idle {
+  background: var(--color-rascal-amber);
+}
+.status-dot.dnd {
+  background: var(--color-rascal-red);
 }
 
 /* ── Light theme: translucent white surfaces vanish on light panels ───────
    Swap them for translucent ink so hover states, quoted replies and quiet
    chips stay visible in both themes. */
-[data-theme='light'] .bg-white\/5 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-white\/5 {
   background-color: rgb(20 19 19 / 0.05);
 }
-[data-theme='light'] .bg-white\/10 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-white\/10 {
   background-color: rgb(20 19 19 / 0.08);
 }
-[data-theme='light'] .bg-white\/15 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-white\/15 {
   background-color: rgb(20 19 19 / 0.1);
 }
-[data-theme='light'] .bg-white\/20 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-white\/20 {
   background-color: rgb(20 19 19 / 0.12);
 }
-[data-theme='light'] .bg-white\/25 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-white\/25 {
   background-color: rgb(20 19 19 / 0.14);
 }
-[data-theme='light'] .bg-white\/60 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-white\/60 {
   background-color: rgb(20 19 19 / 0.35);
 }
-[data-theme='light'] .bg-white\/\[0\.03\] {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-white\/\[0\.03\] {
   background-color: rgb(20 19 19 / 0.04);
 }
-[data-theme='light'] .hover\:bg-white\/5:hover {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .hover\:bg-white\/5:hover {
   background-color: rgb(20 19 19 / 0.05);
 }
-[data-theme='light'] .hover\:bg-white\/10:hover {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .hover\:bg-white\/10:hover {
   background-color: rgb(20 19 19 / 0.07);
 }
-[data-theme='light'] .hover\:bg-white\/15:hover {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .hover\:bg-white\/15:hover {
   background-color: rgb(20 19 19 / 0.09);
 }
-[data-theme='light'] .hover\:bg-white\/20:hover {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .hover\:bg-white\/20:hover {
   background-color: rgb(20 19 19 / 0.12);
 }
-[data-theme='light'] .hover\:bg-white\/25:hover {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .hover\:bg-white\/25:hover {
   background-color: rgb(20 19 19 / 0.14);
 }
-[data-theme='light'] .hover\:bg-white\/\[0\.03\]:hover {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .hover\:bg-white\/\[0\.03\]:hover {
   background-color: rgb(20 19 19 / 0.04);
 }
-[data-theme='light'] .bg-black\/20 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-black\/20 {
   background-color: rgb(20 19 19 / 0.06);
 }
-[data-theme='light'] .bg-black\/25 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-black\/25 {
   background-color: rgb(20 19 19 / 0.07);
 }
-[data-theme='light'] .bg-black\/30 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-black\/30 {
   background-color: rgb(20 19 19 / 0.08);
 }
-[data-theme='light'] .bg-black\/35 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-black\/35 {
   background-color: rgb(20 19 19 / 0.09);
 }
-[data-theme='light'] .bg-black\/40 {
+:is([data-theme='light'],[data-theme='ch1'],[data-theme='ch2'],[data-theme='ch3']) .bg-black\/40 {
   background-color: rgb(20 19 19 / 0.1);
 }
-/* Accent-tinted washes need more weight on white panels. */
-[data-theme='light'] .bg-rascal-accent\/10 {
-  background-color: rgb(122 79 240 / 0.12);
-}
-[data-theme='light'] .bg-rascal-accent\/15 {
-  background-color: rgb(122 79 240 / 0.16);
-}
+

@@ -1,55 +1,31 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { MessageCircle, Plus, Settings2, Upload, UserRound, Check, Copy } from 'lucide-react'
-import Avatar from './components/Avatar'
-import AppBackground from './components/AppBackground'
+import { ChevronLeft, House, Lock, MessageSquare, Plus, Server, Upload, User, Users } from 'lucide-react'
 import ChangelogModal from './components/ChangelogModal'
 import ChatPanel from './components/ChatPanel'
 import CreateServerModal from './components/CreateServerModal'
 import CustomizeModal from './components/CustomizeModal'
 import FriendsPanel from './components/FriendsPanel'
-import GroupsPanel from './components/GroupsPanel'
+import FriendsView from './components/FriendsView'
 import IncomingCallModal from './components/IncomingCallModal'
 import LogoMark from './components/LogoMark'
-import PingChip from './components/PingChip'
-import ProfileModal from './components/ProfileModal'
+import { DotsLoader } from './components/Loaders'
+import ProfileCard from './components/ProfileCard'
 import ServerChannels from './components/ServerChannels'
 import SettingsModal from './components/SettingsModal'
+import { useStoredImage } from './components/useStoredImage'
 import TitleBar from './components/TitleBar'
 import Toasts from './components/Toasts'
 import UpdateBanner from './components/UpdateBanner'
 import VoiceBar from './components/VoiceBar'
-import { useStoredImage } from './components/useStoredImage'
 import { LockScreen } from './components/LockScreen'
-import { ensureIdentity, importIdentity, type Identity } from './lib/identity'
-import { inkOn } from './lib/color'
+import { ensureIdentity, type Identity } from './lib/identity'
+import { encodeInvite } from './lib/invite'
 import { emitDropFiles } from './lib/dropfiles'
 import { getVoice, startSession, stopSession } from './lib/session'
 import { checkForUpdates } from './lib/updater'
 import { useIsMobile } from './lib/useIsMobile'
 import { pairingKeyFromUrl } from './lib/pairing'
-import { encodeInvite } from './lib/invite'
-import { supportsOsBlur } from './lib/platform'
 import { groupChatKey, useApp } from './store/app'
-
-/** Overall network ping for the rail chip (bottom-left, Discord-style):
- *  the best RTT among online friends — the health of YOUR connection to
- *  the P2P network. Grey = nobody online (nothing to measure against). */
-function RailPing() {
-  const friends = useApp((s) => s.friends)
-  const identity = useApp((s) => s.identity)
-  const friendId = identity ? friends.find((f) => f.online)?.userId : undefined
-  if (!identity || !friendId) {
-    return (
-      <span
-        title="Ping — no friends online to measure against"
-        className="inline-block h-1.5 w-1.5 rounded-full bg-rascal-dim/40"
-      />
-    )
-  }
-  // One representative friend drives the chip: the ping display itself picks
-  // the best (lowest) sample among online friends for the tooltip text.
-  return <PingChip friendId={friendId} compact />
-}
 
 function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
   const [name, setName] = useState('')
@@ -85,9 +61,15 @@ function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
     setBusy(true)
     setError(null)
     try {
-      const id = await importIdentity(await files[0].text())
-      if (id) celebrate(id, id.name || 'friend')
-      else setError('That file is not a valid Rascals identity backup.')
+      const { importBackup } = await import('./lib/backup')
+      const result = await importBackup(await files[0].text())
+      if (!result.ok) {
+        setError(result.error ?? 'That file is not a valid Rascals backup.')
+        return
+      }
+      // importBackup restores localStorage; reload so every module re-reads it.
+      window.location.reload()
+      return
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -118,7 +100,7 @@ function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
       <div className="relative w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-8 shadow-panel">
         <div className="mb-4 flex items-center gap-3">
           {/* the mark carries its own dark tile now — no wrapper chip needed */}
-          <LogoMark size={48} className="shrink-0" />
+          <LogoMark size={64} className="shrink-0" />
           <div>
             <h1 className="text-2xl font-semibold">Welcome to Rascals</h1>
             <p className="text-xs text-rascal-dim">Private P2P chat — no accounts, no servers</p>
@@ -128,19 +110,24 @@ function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
           Private peer-to-peer chat. No accounts, no message server — your
           identity is a keypair stored only on this PC.
         </p>
-        <p className="mt-2 rounded-lg bg-rascal-amber/10 px-3 py-1.5 text-xs text-rascal-amber">
+        <p className="mt-2 rounded-md bg-rascal-amber/10 px-3 py-1.5 text-xs text-rascal-amber">
           Beta: still testing, bugs to fix. Report issues on GitHub.
         </p>
-        <label className="mt-6 block text-xs text-rascal-dim">
+        <label className="mt-6 block text-xs text-rascal-dim" htmlFor="rascals-display-name">
           Display name
         </label>
         <input
+          id="rascals-display-name"
+          name="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && create()}
           placeholder="e.g. minik"
           data-testid="onboard-name"
-          className="mt-2 w-full rounded-xl border border-rascal-line bg-rascal-bg px-3 py-2 text-sm outline-none transition-colors duration-150 ease-smooth focus:border-rascal-accent"
+          autoComplete="name"
+          spellCheck={false}
+          type="text"
+          className="mt-2 w-full rounded-xl border border-rascal-line bg-rascal-bg px-3 py-2 text-sm outline-none transition-colors duration-150 ease-smooth focus:border-rascal-primary"
         />
         {error && <p className="mt-3 text-sm text-rascal-red">{error}</p>}
         <button
@@ -200,169 +187,239 @@ function MainPanel() {
     )
   }
 
+  return <FriendsView />
+}
+
+type MobileTab = 'chats' | 'friends' | 'servers' | 'profile'
+
+/** Phone layout (below 640px): bottom tab bar in the thumb zone instead of
+ *  the desktop rail + sidebar. Screens reuse the desktop panels. */
+function MobileTabs({ tab, setTab }: { tab: MobileTab; setTab: (t: MobileTab) => void }) {
+  const tabs: Array<{ id: MobileTab; label: string; Icon: typeof MessageSquare }> = [
+    { id: 'chats', label: 'Chats', Icon: MessageSquare },
+    { id: 'friends', label: 'Friends', Icon: Users },
+    { id: 'servers', label: 'Servers', Icon: Server },
+    { id: 'profile', label: 'Profile', Icon: User },
+  ]
   return (
-    <div className="flex flex-1 items-center justify-center bg-rascal-chat p-8 text-center text-sm text-rascal-dim">
-      <div className="w-full max-w-sm">
-        <p className="text-base font-semibold text-rascal-text">
-          {friends.length === 0 ? 'Add a friend' : 'Pick a conversation'}
-        </p>
-        <p className="mx-auto mt-2 max-w-sm leading-relaxed">
-          {friends.length === 0
-            ? 'Share your invite code with someone running Rascals. It works across networks, and both of you stay in control of your own data.'
-            : 'Choose a friend or group from the list to start talking.'}
-        </p>
-        {friends.length === 0 && <InviteCodeBox />}
-      </div>
-    </div>
+    <nav aria-label="Mobile" data-testid="mobile-tabbar" className="flex shrink-0 border-t border-rascal-line bg-rascal-panel pb-[env(safe-area-inset-bottom)]">
+      {tabs.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          data-testid={`mobile-tab-${id}`}
+          aria-pressed={tab === id}
+          onClick={() => setTab(id)}
+          className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] transition-transform active:scale-[.96] ${tab === id ? 'font-semibold text-rascal-accent-text' : 'text-rascal-muted'}`}
+        >
+          <span className={`grid place-items-center rounded-full px-4 py-1 ${tab === id ? 'bg-rascal-accent-soft' : ''}`}>
+            <Icon size={20} strokeWidth={1.75} />
+          </span>
+          {label}
+        </button>
+      ))}
+    </nav>
   )
 }
 
-/** The invite code is the one object worth showing: a code the other person
- *  pastes to connect. It gets a real code box, not another button. */
-function InviteCodeBox() {
-  const identity = useApp((s) => s.identity)
-  const [copied, setCopied] = useState(false)
-  if (!identity) return null
-  const code = encodeInvite(identity.userId, identity.name)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      // clipboard unavailable — the code can still be selected by hand
-    }
+function MobileServers() {
+  const servers = useApp((s) => s.servers)
+  const selectedGroup = useApp((s) => s.selectedGroup)
+  const selectServer = useApp((s) => s.selectServer)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const list = Object.values(servers).sort((a, b) => a.createdAt - b.createdAt)
+  const open = openId ? servers[openId] : undefined
+  if (open) {
+    const inChannel = open.channels.some((c) => c.id === selectedGroup)
+    if (inChannel && selectedGroup) return <ChatPanel chatKey={groupChatKey(selectedGroup)} />
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <button type="button" onClick={() => setOpenId(null)} className="flex h-11 shrink-0 items-center gap-1 border-b border-rascal-line bg-rascal-panel px-3 text-sm font-medium text-rascal-dim">
+          <ChevronLeft size={17} /> Servers
+        </button>
+        <ServerChannels serverId={open.id} />
+      </div>
+    )
   }
   return (
-    <div className="mx-auto mt-5 w-full max-w-sm">
-      <div className="flex items-center gap-2 rounded-lg border border-rascal-line bg-rascal-side px-3 py-2">
-        <code
-          data-testid="main-invite-code"
-          className="min-w-0 flex-1 truncate font-mono text-xs text-rascal-accent"
-          title={code}
-        >
-          {code}
-        </code>
-        <button
-          onClick={() => void copy()}
-          aria-label="Copy invite code"
-          title={copied ? 'Copied' : 'Copy invite code'}
-          className="shrink-0 rounded-md p-1.5 text-rascal-dim transition-colors hover:bg-rascal-bg hover:text-rascal-text"
-        >
-          {copied ? <Check size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
-        </button>
+    <div className="min-h-0 flex-1 overflow-y-auto p-3 scroll-thin">
+      <div className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-rascal-muted">Your servers</div>
+      {list.length === 0 && (
+        <div className="px-3 py-8 text-center">
+          <p className="text-sm font-medium">No servers yet</p>
+          <p className="mx-auto mt-1 max-w-[260px] text-xs leading-relaxed text-rascal-dim">Servers are little communities with channels. Start one, or join with an invite code from a friend.</p>
+          <button type="button" onClick={() => setCreating(true)} className="mt-4 min-h-11 rounded-md bg-rascal-accent px-4 text-sm font-semibold text-white active:scale-[.98]">Create a server</button>
+        </div>
+      )}
+      {creating && <CreateServerModal onClose={() => setCreating(false)} onCreated={() => setCreating(false)} />}
+      <div className="space-y-1">
+        {list.map((s) => (
+          <button key={s.id} type="button" onClick={() => { selectServer(s.id); setOpenId(s.id) }} className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-rascal-el active:scale-[.99]">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-rascal-el text-[13px] font-semibold text-rascal-accent-text">{s.name.slice(0, 2).toUpperCase()}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{s.name}</span><span className="block text-xs text-rascal-muted">{s.channels.length} channels</span></span>
+          </button>
+        ))}
       </div>
-      <p className="mt-2 text-xs text-rascal-dim">
-        Paste this code into their Rascals, or scan the QR in Settings → Connection
-      </p>
     </div>
   )
 }
 
-function Rail() {
+function MobileProfile() {
+  const identity = useApp((s) => s.identity)
+  const profile = useApp((s) => s.profile)
+  const [customizing, setCustomizing] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const avatarUrl = useStoredImage('avatar', profile.avatar?.id ?? null)
+  const bannerUrl = useStoredImage('banner', profile.banner?.kind === 'image' ? profile.banner.id : null)
+  if (!identity) return null
+  const bannerStyle =
+    profile.banner?.kind === 'image' && bannerUrl
+      ? { backgroundImage: `url(${bannerUrl})`, backgroundSize: 'cover' as const, backgroundPosition: 'center' }
+      : profile.banner?.kind === 'gradient'
+        ? { background: profile.banner.value }
+        : undefined
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto p-4 scroll-thin">
+      <ProfileCard testId="mobile-profile" name={identity.name} styleId={profile.nameStyle} avatarUrl={avatarUrl} mine bannerStyle={bannerStyle} primary={profile.themePrimary} accent={profile.themeAccent} bio={profile.bio} />
+      <div className="mt-4 space-y-1 rounded-xl border border-rascal-line bg-rascal-panel p-1.5">
+        <button type="button" onClick={() => setCustomizing(true)} className="flex min-h-12 w-full items-center justify-between rounded-lg px-3 text-left text-sm font-medium hover:bg-rascal-el active:scale-[.99]">Customize profile<span className="text-rascal-muted">›</span></button>
+        <button type="button" onClick={() => setSettingsOpen(true)} className="flex min-h-12 w-full items-center justify-between rounded-lg px-3 text-left text-sm font-medium hover:bg-rascal-el active:scale-[.99]">Settings<span className="text-rascal-muted">›</span></button>
+        <button
+          type="button"
+          data-testid="show-code"
+          aria-label="Copy invite code"
+          title={copied ? 'Copied' : 'Copy invite code'}
+          onClick={() => {
+            void navigator.clipboard?.writeText(encodeInvite(identity.userId, identity.name)).catch(() => {})
+            setCopied(true)
+            window.setTimeout(() => setCopied(false), 1500)
+          }}
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-rascal-el active:scale-[.99]"
+        >
+          Invite code
+          <span data-testid="invite-code" className="min-w-0 truncate font-mono text-[11px] text-rascal-muted">{encodeInvite(identity.userId, identity.name)}</span>
+        </button>
+      </div>
+      {customizing && <CustomizeModal onClose={() => setCustomizing(false)} />}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+    </div>
+  )
+}
+
+/** Slim IDE-style status bar (Qoder cue): presence/context left, E2EE + version right. */
+function StatusBar() {
+  const friends = useApp((s) => s.friends)
+  const servers = useApp((s) => s.servers)
+  const groups = useApp((s) => s.groups)
+  const selectedFriend = useApp((s) => s.selectedFriend)
+  const selectedGroup = useApp((s) => s.selectedGroup)
+  const selectedServer = useApp((s) => s.selectedServer)
+  const hideConnectionInfo = useApp((s) => s.settings.hideConnectionInfo)
+  const onlineCount = friends.filter((f) => f.online).length
+  const context = selectedServer
+    ? (servers[selectedServer]?.name ?? 'Server')
+    : selectedGroup
+      ? (groups[selectedGroup]?.name ?? 'Group')
+      : selectedFriend
+        ? (friends.find((f) => f.userId === selectedFriend)?.displayName ?? 'Chat')
+        : 'Friends'
+  return (
+    <div
+      data-testid="status-bar"
+      className="flex h-7 shrink-0 items-center gap-3 border-t border-rascal-line bg-rascal-panel px-4 text-[11px] text-rascal-muted"
+    >
+      {!hideConnectionInfo && (
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className={`h-1.5 w-1.5 rounded-full ${onlineCount > 0 ? 'bg-rascal-primary' : 'bg-rascal-muted'}`} aria-hidden="true" />
+          <span className="num">{onlineCount} online</span>
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate">{context}</span>
+      <span className="flex shrink-0 items-center gap-1">
+        <Lock size={11} strokeWidth={1.75} aria-hidden="true" />
+        E2EE
+      </span>
+      <span className="num shrink-0 font-mono">v{__APP_VERSION__}</span>
+    </div>
+  )
+}
+
+function Rail({ onOpenSide }: { onOpenSide?: () => void }) {
   const servers = useApp((s) => s.servers)
   const selectedServer = useApp((s) => s.selectedServer)
   const selectServer = useApp((s) => s.selectServer)
-  const identity = useApp((s) => s.identity)
-  const ownProfile = useApp((s) => s.profile)
-  const ownAvatarUrl = useStoredImage('avatar', ownProfile.avatar?.id ?? null)
   const [creating, setCreating] = useState(false)
-  const [profileOpen, setProfileOpen] = useState(false)
-  const [customizing, setCustomizing] = useState(false)
   const list = Object.values(servers).sort((a, b) => a.createdAt - b.createdAt)
+  const base = 'flex h-11 w-11 shrink-0 items-center justify-center transition-colors duration-150'
+  const idle = 'rounded-[10px] text-rascal-dim hover:bg-rascal-el hover:text-rascal-text'
+  const active = 'rounded-[10px] bg-rascal-accent text-white'
 
   return (
-    <div className="flex w-16 shrink-0 flex-col border-r border-rascal-line bg-rascal-rail">
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto py-3 scroll-thin">
+    <nav
+      aria-label="Servers"
+      className="flex w-16 shrink-0 flex-col items-center gap-2 overflow-y-auto border-r border-rascal-line bg-rascal-panel py-3 scroll-thin"
+    >
+      <button
+        onClick={() => {
+          selectServer(null)
+          onOpenSide?.()
+        }}
+        title="Home - friends and groups"
+        aria-label="Home"
+        className={`${base} ${selectedServer === null ? active : idle}`}
+      >
+        <House size={20} strokeWidth={1.75} />
+      </button>
+      <div className="h-px w-6 shrink-0 bg-rascal-line" />
+      {list.map((s) => (
         <button
-          onClick={() => selectServer(null)}
-          title="Home - friends and groups"
-          className={`flex h-11 w-11 items-center justify-center text-lg font-semibold ${
-            selectedServer === null ? 'rounded-2xl bg-rascal-accent text-white shadow-panel' : 'rounded-full rail-chip'
-          } transition-colors duration-150 ease-smooth`}
-        >
-          R
-        </button>
-        <div className="h-px w-8 bg-rascal-line" />
-        {list.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => selectServer(s.id)}
-            title={s.name}
-            className={`flex h-11 w-11 items-center justify-center text-sm font-semibold ${
-              selectedServer === s.id
-                ? 'rounded-2xl bg-rascal-accent text-white shadow-panel'
-                : 'rounded-full rail-chip'
-          } transition-colors duration-150 ease-smooth`}
-          >
-            {s.name.slice(0, 2).toUpperCase()}
-          </button>
-        ))}
-        <button
-          onClick={() => setCreating(true)}
-          title="Create a server"
-          aria-label="Create a server"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed border-rascal-line text-rascal-dim transition-[border-radius,color,border-color] duration-150 ease-smooth hover:border-rascal-accent/60 hover:text-rascal-text"
-        >
-          <Plus size={18} />
-        </button>
-      </div>
-      {/* Own profile lives at the rail's bottom — where every chat app puts
-          the account chip, not floating mid-list. The dot under it is the
-          overall connection ping (Discord-style): green/amber/red, exact
-          milliseconds on hover. */}
-      {identity && (
-        <div className="flex flex-col items-center border-t border-rascal-line/60 py-2.5">
-          <button
-            onClick={() => setProfileOpen(true)}
-            title={`${identity.name} — view my profile`}
-            aria-label="My profile"
-            data-testid="rail-profile"
-            className="rounded-full transition-transform duration-150 ease-smooth hover:scale-105"
-          >
-            <Avatar url={ownAvatarUrl} name={identity.name} size={40} />
-          </button>
-          {/* No title on this wrapper: the chip inside carries the real
-              tooltip (Ping NN ms) — a wrapper title would mask it. */}
-          <div data-testid="rail-ping" className="mt-1.5">
-            <RailPing />
-          </div>
-        </div>
-      )}
-      {profileOpen && identity && (
-        <ProfileModal
-          userId={identity.userId}
-          onClose={() => setProfileOpen(false)}
-          onCustomize={() => {
-            setProfileOpen(false)
-            setCustomizing(true)
+          key={s.id}
+          onClick={() => {
+            selectServer(s.id)
+            onOpenSide?.()
           }}
-        />
-      )}
-      {customizing && <CustomizeModal onClose={() => setCustomizing(false)} />}
+          title={s.name}
+          aria-label={s.name}
+          className={`${base} text-[12.5px] font-semibold tracking-[0.02em] ${
+            selectedServer === s.id ? active : idle
+          }`}
+        >
+          {s.name.slice(0, 2).toUpperCase()}
+        </button>
+      ))}
+      <div className="h-px w-6 shrink-0 bg-rascal-line" />
+      <button
+        onClick={() => setCreating(true)}
+        title="Create a server"
+        aria-label="Create a server"
+        className={`${base} rounded-[10px] border-[1.5px] border-dashed border-rascal-line text-rascal-muted hover:border-rascal-primary hover:text-rascal-primary`}
+      >
+        <Plus size={20} strokeWidth={1.75} />
+      </button>
       {creating && (
         <CreateServerModal
           onClose={() => setCreating(false)}
           onCreated={() => setCreating(false)}
         />
       )}
-    </div>
+    </nav>
   )
 }
 
-function Sidebar() {
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const selectedServer = useApp((s) => s.selectedServer)
   if (selectedServer) {
     return (
-      <div className="flex w-full shrink-0 flex-col border-r border-rascal-line bg-rascal-panel lg:w-64">
-        <ServerChannels serverId={selectedServer} />
+      <div className="flex min-h-0 w-full flex-1 flex-col">
+        <ServerChannels serverId={selectedServer} onNavigate={onNavigate} />
       </div>
     )
   }
   return (
-    <div className="flex w-full shrink-0 flex-col border-r border-rascal-line bg-rascal-panel lg:w-64">
-      <GroupsPanel />
-      <FriendsPanel />
+    <div className="flex min-h-0 w-full flex-1 flex-col">
+      <FriendsPanel onNavigate={onNavigate} />
     </div>
   )
 }
@@ -372,11 +429,7 @@ export default function App() {
   const setIdentity = useApp((s) => s.setIdentity)
   const [ready, setReady] = useState(false)
   const isMobile = useIsMobile()
-  const selectedFriend = useApp((s) => s.selectedFriend)
-  const selectedGroup = useApp((s) => s.selectedGroup)
-  const selectFriend = useApp((s) => s.selectFriend)
-  const selectGroup = useApp((s) => s.selectGroup)
-  const inChat = !!(selectedFriend || selectedGroup)
+  const [mobileTab, setMobileTab] = useState<MobileTab>('friends')
   // A pairing QR opens the app with #pair=<key>: the phone decides what to
   // do there — take the computer's account or set up fresh. This works
   // regardless of whether THIS device already has an account: a phone that
@@ -387,9 +440,6 @@ export default function App() {
   // server polls /pair/status — if a pairing QR is armed on the PC, say so
   // even though no QR was scanned yet. The key stays in the QR.
   const [pcArmed, setPcArmed] = useState(false)
-  const [navProfile, setNavProfile] = useState(false)
-  const [navCustomize, setNavCustomize] = useState(false)
-  const [navSettings, setNavSettings] = useState(false)
   // Optional PIN gate (Security settings). Unlock lives in memory only —
   // every fresh app start locks again. The P2P session keeps running while
   // locked, so background notifications still work; this gates the UI.
@@ -449,61 +499,21 @@ export default function App() {
     }
   }, [identity])
 
-  // Theme + custom accent + background look, all applied on <html>.
-  const theme = useApp((s) => s.settings.theme)
-  const accent = useApp((s) => s.settings.accent)
-  const bgMode = useApp((s) => s.settings.bgMode)
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark'
-  }, [theme])
-
-  // Glass panels only make sense when something shows through: acrylic,
-  // image and ascii modes set [data-bg-glass]; standard mode stays solid.
-  useEffect(() => {
-    if (bgMode === 'standard') delete document.documentElement.dataset.bgGlass
-    else document.documentElement.dataset.bgGlass = '1'
-  }, [bgMode])
-
-  // Acrylic hands the blur to the OS: the window turns truly transparent
-  // (desktop shows through, Windhawk-style), the page paints nothing behind
-  // the panels, and no dim layer is added. Platforms without an OS blur
-  // (Linux, browser builds) keep the CSS-blob fallback from AppBackground
-  // instead — setEffects(Acrylic) is a no-op there anyway.
-  const isDesktopApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
-  const osBlur = supportsOsBlur()
+  // Exact FRONTEND-RASCALS.html light theme. Persisted Appearance values are
+  // intentionally not applied anymore (custom accents caused red UI).
   useEffect(() => {
     const root = document.documentElement
-    if (bgMode === 'acrylic' && isDesktopApp && osBlur) {
-      root.dataset.bgAcrylic = '1'
-      void import('@tauri-apps/api/window').then(({ getCurrentWindow, Effect }) =>
-        getCurrentWindow().setEffects({ effects: [Effect.Acrylic] }).catch(() => {}),
-      )
-    } else {
-      delete root.dataset.bgAcrylic
-      if (isDesktopApp && osBlur) {
-        void import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
-          getCurrentWindow().clearEffects().catch(() => {}),
-        )
-      }
-    }
-  }, [bgMode, isDesktopApp, osBlur])
-
-  // Custom accent overrides the theme default. Only well-formed #rrggbb is
-  // applied — a corrupt stored value falls back to the theme accent. The
-  // matching ink color keeps text readable on bright accents (e.g. white).
-  useEffect(() => {
-    const root = document.documentElement
-    if (accent && /^#[0-9a-fA-F]{6}$/.test(accent)) {
-      root.style.setProperty('--color-rascal-accent', accent)
-      root.style.setProperty('--accent-ink', inkOn(accent))
-    } else {
-      root.style.removeProperty('--color-rascal-accent')
-      root.style.removeProperty('--accent-ink')
-    }
-  }, [accent])
+    root.dataset.theme = 'light'
+    root.style.removeProperty('--color-rascal-accent')
+    root.style.removeProperty('--accent-ink')
+    delete root.dataset.bgGlass
+    delete root.dataset.bgAcrylic
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Escape returns to the chat list on mobile.
+      if (e.key === 'Escape') setMobileTab('chats')
       // Ctrl+M: toggle mute while in voice.
       if ((e.ctrlKey || e.metaKey) && (e.key === 'm' || e.key === 'M')) {
         const v = useApp.getState().voice
@@ -613,6 +623,10 @@ export default function App() {
     }
   }
 
+  // Mobile: opening a chat (from Friends or the chat list) shows the conversation.
+  const effectiveMobileTab: MobileTab =
+    isMobile && mobileTab === 'friends' && (dropSelFriend || dropSelGroup) ? 'chats' : mobileTab
+
   return (
     <div
       className="relative flex h-full flex-col bg-rascal-bg"
@@ -621,7 +635,6 @@ export default function App() {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      <AppBackground />
       <TitleBar />
       {dragging && (
         <div
@@ -629,7 +642,7 @@ export default function App() {
           data-testid="drop-overlay"
         >
           <span className="flex items-center gap-1.5 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold">
-            <Upload size={18} className="text-rascal-accent" />
+            <Upload size={18} className="text-rascal-accent-text" />
             {dropChatKey() ? 'Drop files to attach — Enter sends them' : 'Open a chat first to send files'}
           </span>
         </div>
@@ -659,88 +672,54 @@ export default function App() {
           )}
           <UpdateBanner />
           <ChangelogModal appVersion={__APP_VERSION__} />
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1">
-              {isMobile ? (
-                // Discord-mobile single-pane: the list OR the open chat,
-                // never both — the bottom nav switches between sections.
-                inChat ? (
-                  <MainPanel />
-                ) : (
+          <div className="relative flex min-h-0 flex-1">
+            {!isMobile && (
+              <>
+                <Rail />
+                <aside className="qoder-sidebar flex w-60 shrink-0 flex-col border-r border-rascal-line bg-rascal-panel">
+                  <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-rascal-line px-4">
+                    <LogoMark size={32} />
+                    <span className="text-base font-bold tracking-[-0.02em]">Rascals</span>
+                  </div>
                   <Sidebar />
-                )
+                </aside>
+              </>
+            )}
+            <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {isMobile ? (
+                <>
+                  {effectiveMobileTab === 'chats' ? (
+                    dropSelFriend || dropSelGroup ? (
+                      <MainPanel />
+                    ) : (
+                      <div className="bg-rascal-panel flex min-h-0 flex-1 flex-col">
+                        <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-rascal-line px-4">
+                          <LogoMark size={32} />
+                          <span className="text-base font-bold tracking-[-0.02em]">Rascals</span>
+                        </div>
+                        <FriendsPanel mobile onNavigate={() => setMobileTab('friends')} />
+                      </div>
+                    )
+                  ) : effectiveMobileTab === 'friends' ? (
+                    <FriendsView />
+                  ) : effectiveMobileTab === 'servers' ? (
+                    <MobileServers />
+                  ) : (
+                    <MobileProfile />
+                  )}
+                  <StatusBar />
+                  <VoiceBar />
+                  <MobileTabs tab={effectiveMobileTab} setTab={setMobileTab} />
+                </>
               ) : (
                 <>
-                  <Rail />
-                  <Sidebar />
                   <MainPanel />
+                  <StatusBar />
                 </>
               )}
-            </div>
-            {isMobile && (
-              <nav className="flex shrink-0 items-stretch border-t border-rascal-line bg-rascal-panel pb-[env(safe-area-inset-bottom)]">
-                {(
-                  [
-                    {
-                      icon: MessageCircle,
-                      label: 'Chats',
-                      active: !inChat && !navProfile && !navSettings,
-                      onClick: () => {
-                        selectFriend(null)
-                        selectGroup(null)
-                        setNavProfile(false)
-                        setNavSettings(false)
-                      },
-                    },
-                    {
-                      icon: UserRound,
-                      label: 'Profile',
-                      active: navProfile,
-                      onClick: () => {
-                        setNavProfile(true)
-                        setNavSettings(false)
-                      },
-                    },
-                    {
-                      icon: Settings2,
-                      label: 'Settings',
-                      active: navSettings,
-                      onClick: () => {
-                        setNavSettings(true)
-                        setNavProfile(false)
-                      },
-                    },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.label}
-                    onClick={t.onClick}
-                    aria-label={t.label}
-                    aria-pressed={t.active}
-                    className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors ${
-                      t.active ? 'text-rascal-accent' : 'text-rascal-dim hover:text-rascal-text'
-                    }`}
-                  >
-                    <t.icon size={20} />
-                    {t.label}
-                  </button>
-                ))}
-              </nav>
-            )}
+            </main>
           </div>
-          {navProfile && identity && (
-            <ProfileModal
-              userId={identity.userId}
-              onClose={() => setNavProfile(false)}
-              onCustomize={() => {
-                setNavProfile(false)
-                setNavCustomize(true)
-              }}
-            />
-          )}
-          {navCustomize && <CustomizeModal onClose={() => setNavCustomize(false)} />}
-          {navSettings && <SettingsModal onClose={() => setNavSettings(false)} />}
-          <VoiceBar />
+          {!isMobile && <VoiceBar />}
           <IncomingCallModal />
           <Toasts />
         </>
@@ -812,8 +791,20 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
         }
         if (s.phase === 'error') setErr(s.detail ?? 'Transfer failed.')
       }
+      // The PC may arm the direct line after this phone started waiting
+      // (e.g. Settings opened late) — poll for ~30s before relay fallback.
+      let direct = directLine
+      if (!direct) {
+        const { detectHttpPairing } = await import('./lib/pairing')
+        for (let i = 0; i < 30 && !direct; i++) {
+          onStatus({ phase: 'connecting', detail: 'Looking for your computer… (checking the direct line)' })
+          direct = await detectHttpPairing(2000)
+          if (!direct) await new Promise((r) => setTimeout(r, 1000))
+        }
+        if (direct) setDirectLine(true)
+      }
       let text: string
-      if (directLine) {
+      if (direct) {
         try {
           text = await claimPairingHttp(pairKey, onStatus)
           addLog('account claimed over the direct line')
@@ -851,7 +842,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
   return (
     <div className="flex flex-1 items-center justify-center p-6">
       <div className="card-pop w-full max-w-sm p-6 text-center">
-        <LogoMark className="mx-auto" />
+        <LogoMark size={40} className="mx-auto" />
         <h1 className="mt-3 text-lg font-semibold">
           {hasIdentity ? 'Replace this phone’s account?' : 'Pair with your computer'}
         </h1>
@@ -875,7 +866,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
                 void import('./lib/pairing').then(({ clearPairingHash }) => clearPairingHash())
                 window.location.reload()
               }}
-              className="mt-2 w-full rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-rascal-text transition-colors duration-150 ease-smooth hover:bg-white/15"
+              className="mt-2 w-full rounded-xl bg-rascal-el px-4 py-2.5 text-sm font-semibold text-rascal-text transition-colors duration-150 ease-smooth hover:bg-rascal-el"
             >
               {hasIdentity ? 'Keep this phone’s account' : 'Set up as new on this phone'}
             </button>
@@ -895,7 +886,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
         {log.length > 0 && (
           <div
             data-testid="pair-log"
-            className="mt-3 rounded-lg bg-black/30 p-2 text-left font-mono text-[10px] leading-relaxed text-rascal-dim"
+            className="mt-3 rounded-md bg-black/30 p-2 text-left font-mono text-[11px] leading-relaxed text-rascal-dim"
           >
             {log.map((line, i) => (
               <div key={i} className="truncate">{line}</div>
@@ -904,9 +895,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
         )}
         {phase === 'connecting' && (
           <div className="mt-5">
-            <div className="mx-auto h-1 w-40 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full w-1/3 animate-pulse rounded-full bg-rascal-accent" />
-            </div>
+            <div className="flex justify-center"><DotsLoader /></div>
             <p className="mt-2 text-xs font-semibold">Looking for your computer…</p>
             {detail && <p className="mt-1 text-xs text-rascal-green">{detail}</p>}
             <p className="mt-2 text-[11px] leading-relaxed text-rascal-dim">
@@ -918,7 +907,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
         )}
         {phase === 'receiving' && (
           <div className="mt-5">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-rascal-el">
               <div
                 className="h-full rounded-full bg-rascal-accent transition-colors duration-200"
                 style={{ width: `${Math.round(progress * 100)}%` }}
@@ -951,7 +940,7 @@ function PairReceive({ pairKey, hasIdentity }: { pairKey: string; hasIdentity: b
                 void import('./lib/pairing').then(({ clearPairingHash }) => clearPairingHash())
                 window.location.reload()
               }}
-              className="mt-3 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15"
+              className="mt-3 rounded-md bg-rascal-el px-3 py-1.5 text-xs font-semibold hover:bg-rascal-el"
             >
               Start fresh instead
             </button>

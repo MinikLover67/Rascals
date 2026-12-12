@@ -34,7 +34,7 @@ export default function YouTubeCard({ videoId }: { videoId: string }) {
           </svg>
         </span>
       </span>
-      <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">
+      <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white">
         YouTube - click to load
       </span>
     </button>

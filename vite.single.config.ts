@@ -1,5 +1,5 @@
 import { defineConfig, mergeConfig } from 'vite'
-import baseConfig from './vite.config'
+import baseConfig from './vite.config.ts'
 
 // Config for the phone web app build (npm run build:single): one JS chunk
 // + one CSS file, so scripts/make-singlefile.mjs can inline everything into
@@ -11,6 +11,8 @@ export default mergeConfig(
       rollupOptions: {
         output: {
           // No code splitting: every dynamic import stays in the single chunk.
+          // Vite 8 deprecates this in favour of codeSplitting: false, but that
+          // changes the emitted HTML and breaks make-singlefile.mjs for now.
           inlineDynamicImports: true,
         },
       },

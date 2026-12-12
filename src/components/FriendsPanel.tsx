@@ -1,60 +1,53 @@
-import { useEffect, useRef, useState } from 'react'
-import { KeyRound, Settings, Star, UserPlus, X } from 'lucide-react'
-import { decodeInvite, encodeInvite } from '../lib/invite'
-import { acceptRequest, getP2P, requestFriend, unfriend } from '../lib/session'
+import { useState } from 'react'
+import { Copy, Plus, Search, Settings, Users } from 'lucide-react'
+import { encodeInvite } from '../lib/invite'
 import { useApp, unreadCount } from '../store/app'
-import { PeerAvatar, PeerName } from './Avatar'
-import PingChip from './PingChip'
-
-import ConnectionDoctor from './ConnectionDoctor'
+import Avatar, { PeerAvatar, PeerName } from './Avatar'
+import { ConnectionHealth } from './ConnectionHealth'
+import GroupsPanel from './GroupsPanel'
+import { useStoredImage } from './useStoredImage'
 import CustomizeModal from './CustomizeModal'
 import ProfileModal from './ProfileModal'
 import SettingsModal from './SettingsModal'
 
-function shortId(userId: string): string {
-  return userId.length > 16 ? `${userId.slice(0, 12)}…` : userId
-}
-
-export default function FriendsPanel() {
+/** Home sidebar in the prototype's shape: brand, Browse entry, the DM list,
+ *  an invite row and the user panel. Friend requests and the full friends
+ *  list live in the main Friends view (FriendsView.tsx). */
+export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigate?: () => void; mobile?: boolean }) {
   const identity = useApp((s) => s.identity)
   const friends = useApp((s) => s.friends)
-  const favorites = useApp((s) => s.favorites)
-  const toggleFavorite = useApp((s) => s.toggleFavorite)
-  const requests = useApp((s) => s.requests)
   const selectedFriend = useApp((s) => s.selectedFriend)
+  const selectedGroup = useApp((s) => s.selectedGroup)
   const selectFriend = useApp((s) => s.selectFriend)
-  const removeRequest = useApp((s) => s.removeRequest)
-  const recent = useApp((s) => s.recent)
-  const dropRecent = useApp((s) => s.dropRecent)
+  const selectGroup = useApp((s) => s.selectGroup)
+  const selectServer = useApp((s) => s.selectServer)
   const messages = useApp((s) => s.messages)
   const lastRead = useApp((s) => s.lastRead)
+  const profile = useApp((s) => s.profile)
+  const hideConnectionInfo = useApp((s) => s.settings.hideConnectionInfo)
+  const avatarUrl = useStoredImage('avatar', profile.avatar?.id ?? null)
 
   const [showCode, setShowCode] = useState(false)
+  const [query, setQuery] = useState('')
   const [copied, setCopied] = useState(false)
-  const [copiedCard, setCopiedCard] = useState(false)
-  const [codeInput, setCodeInput] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [knock, setKnock] = useState<Record<string, 'busy' | 'done'>>({})
-  const [profileUid, setProfileUid] = useState<string | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [customizing, setCustomizing] = useState(false)
+  const [peerProfileUid, setPeerProfileUid] = useState<string | null>(null)
 
   if (!identity) return null
-  const me = identity
-  const myCode = encodeInvite(me.userId, me.name)
-  const incoming = requests.filter((r) => r.direction === 'in')
-  const outgoing = requests.filter((r) => r.direction === 'out')
-  const onlineCount = friends.filter((f) => f.online).length
-  // Favorites first (by favorited-at), then the rest in existing order.
-  const orderedFriends = [...friends].sort((a, b) => {
-    const fa = favorites[a.userId] ?? 0
-    const fb = favorites[b.userId] ?? 0
-    if (fa && fb) return fa - fb
-    if (fa) return -1
-    if (fb) return 1
-    return 0
-  })
+  const myCode = encodeInvite(identity.userId, identity.name)
+  const ordered = [...friends].sort((a, b) => Number(b.online) - Number(a.online))
+  const visibleFriends = ordered.filter((f) => !query.trim() || f.displayName.toLowerCase().includes(query.trim().toLowerCase()))
+
+  function newChat() {
+    selectServer(null)
+    selectGroup(null)
+    selectFriend(null)
+    onNavigate?.()
+    // FriendsView (the listener) may mount only after navigation on mobile.
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('rascals:new-chat')), 0)
+  }
 
   async function copyCode() {
     try {
@@ -62,512 +55,184 @@ export default function FriendsPanel() {
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
-      setError('Clipboard unavailable — select the code text manually.')
-    }
-  }
-
-  // Separate flag: the code box and the empty-state card are two different
-  // buttons, so one must not relabel the other.
-  async function copyCodeFromCard() {
-    try {
-      await navigator.clipboard.writeText(myCode)
-      setCopiedCard(true)
-      setTimeout(() => setCopiedCard(false), 1500)
-    } catch {
-      setError('Clipboard unavailable — select the code text manually.')
-    }
-  }
-
-  async function addFriend() {
-    setError(null)
-    const parsed = decodeInvite(codeInput)
-    if (!parsed) {
-      setError('That does not look like a Rascals invite code.')
-      return
-    }
-    if (parsed.userId === me.userId) {
-      setError('That is your own code — send it to a friend instead.')
-      return
-    }
-    setBusy(true)
-    try {
-      await requestFriend(parsed.userId, parsed.displayName)
-      setCodeInput('')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the request.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function accept(userId: string, displayName: string) {
-    setError(null)
-    try {
-      await acceptRequest(userId, displayName)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not accept the request.')
-    }
-  }
-
-  async function retry(userId: string) {
-    setError(null)
-    setKnock((prev) => ({ ...prev, [userId]: 'busy' }))
-    try {
-      await getP2P()?.sendFriendRequest(userId)
-      setKnock((prev) => ({ ...prev, [userId]: 'done' }))
-      window.setTimeout(() => {
-        setKnock((prev) => {
-          if (prev[userId] !== 'done') return prev
-          const next = { ...prev }
-          delete next[userId]
-          return next
-        })
-      }, 3000)
-    } catch (e) {
-      setKnock((prev) => {
-        const next = { ...prev }
-        delete next[userId]
-        return next
-      })
-      setError(e instanceof Error ? e.message : 'Could not re-send the knock.')
+      // Clipboard unavailable — the code stays selectable on screen.
     }
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-rascal-panel">
-      <div className="border-b border-rascal-line px-3 py-2">
-        <button
-          onClick={() => setShowCode((v) => !v)}
-          data-testid="show-code"
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-rascal-dim transition-colors hover:bg-rascal-side hover:text-rascal-text"
-        >
-          <KeyRound size={14} strokeWidth={1.75} className="shrink-0" />
-          <span className="flex-1">{showCode ? 'Hide invite code' : 'Invite code'}</span>
-          {showCode && <span className="text-[10px]">copy below</span>}
-        </button>
-        {showCode && (
-          <div className="mt-2 rounded-lg bg-rascal-bg p-2">
-            <div data-testid="invite-code" className="break-all font-mono text-[10px] leading-relaxed text-rascal-dim">
-              {myCode}
-            </div>
-            <button
-              onClick={copyCode}
-              className="mt-2 w-full rounded-lg bg-rascal-accent px-2 py-1 text-xs font-semibold text-white"
-            >
-              {copied ? 'Copied' : 'Copy code'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 scroll-thin">
-        <ConnHealth />
-        <div className="text-xs text-rascal-dim">
-          Add friend
-        </div>
-        <ConnectionDoctor />
-        <p className="mt-1 text-[11px] text-rascal-dim">
-          Codes work across the internet — different Wi-Fi, different cities, no problem.
-        </p>
-        <div className="mt-2 flex gap-1.5">
-          <input
-            value={codeInput}
-            id="friend-code-input"
-            onChange={(e) => setCodeInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && addFriend()}
-            placeholder="Paste rascal1:… code"
-            data-testid="add-input"
-            className="min-w-0 flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-2 py-1.5 font-mono text-[11px] outline-none focus:border-rascal-accent"
-          />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3 scroll-thin">
+        <div className="px-2 pb-2">
           <button
-            onClick={addFriend}
-            disabled={busy || !codeInput.trim()}
-            data-testid="add-button"
-            className="shrink-0 rounded-lg bg-rascal-accent px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+            type="button"
+            data-testid="new-chat-button"
+            onClick={newChat}
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-rascal-accent text-[13px] font-semibold text-white shadow-panel transition-colors hover:bg-rascal-primary hover:text-rascal-text"
           >
-            Add
+            <Plus size={16} strokeWidth={2} />
+            New chat
           </button>
-        </div>
-        {error && <p className="mt-2 text-xs text-rascal-red">{error}</p>}
-
-        {incoming.length > 0 && (
-          <div className="mt-4">
-            <div className="text-xs text-rascal-dim">
-              Requests {incoming.length}
-            </div>
-            {incoming.map((r) => (
-              <div key={r.userId} data-testid="request-in" className="mt-2 rounded-lg border border-rascal-line bg-rascal-bg p-2">
-                <div className="truncate text-sm font-semibold">{r.displayName}</div>
-                <div className="truncate font-mono text-[10px] text-rascal-dim" title={r.userId}>
-                  {shortId(r.userId)}
-                </div>
-                <div className="mt-2 flex gap-1.5">
-                  <button
-                    onClick={() => accept(r.userId, r.displayName)}
-                    data-testid="accept-request"
-                    className="flex-1 rounded-md bg-rascal-green/20 px-2 py-1 text-xs font-semibold text-rascal-green"
-                  >
-                    Accept
-                  </button>
-                  <button
-                    onClick={() => removeRequest(r.userId)}
-                    className="flex-1 rounded-md bg-white/5 px-2 py-1 text-xs text-rascal-dim hover:text-rascal-text"
-                  >
-                    Decline
-                  </button>
-                </div>
-              </div>
-            ))}
+          <div className="relative mt-2">
+            <Search size={16} strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-rascal-muted" aria-hidden="true" />
+            <label className="sr-only" htmlFor="rascals-sidebar-search">Search conversations</label>
+            <input
+              id="rascals-sidebar-search"
+              name="sidebarSearch"
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search"
+              data-testid="sidebar-search"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full rounded-lg border border-rascal-line bg-rascal-panel/80 py-1.5 pl-8 pr-3 text-[13px] outline-none transition-colors placeholder:text-rascal-muted focus:border-rascal-primary"
+            />
           </div>
-        )}
-
-        {outgoing.length > 0 && (
-          <div className="mt-4">
-            <div className="text-xs text-rascal-dim">
-              Sent {outgoing.length}
-            </div>
-            {outgoing.map((r) => (
-              <div key={r.userId} data-testid="request-out" className="mt-2 rounded-lg border border-rascal-line bg-rascal-bg p-2">
-                <div className="truncate text-sm">{r.displayName}</div>
-                <div className="text-[11px] text-rascal-amber">waiting for them… (retries automatically)</div>
-                <div className="mt-1.5 flex gap-1.5">
-                  <button
-                    onClick={() => retry(r.userId)}
-                    disabled={knock[r.userId] === 'busy'}
-                    className="flex-1 rounded-md bg-white/5 px-2 py-1 text-[11px] hover:text-rascal-text disabled:opacity-50"
-                  >
-                    {knock[r.userId] === 'busy'
-                      ? 'Knocking…'
-                      : knock[r.userId] === 'done'
-                        ? 'Knocked'
-                        : 'Knock again'}
-                  </button>
-                  <button onClick={() => removeRequest(r.userId)} className="flex-1 rounded-md bg-white/5 px-2 py-1 text-[11px] text-rascal-dim hover:text-rascal-text">
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-4 text-xs text-rascal-dim">
-          Friends {onlineCount}/{friends.length} online
         </div>
-        {friends.length === 0 && (
-          <div className="mt-3 rounded-xl border border-rascal-line bg-rascal-side px-4 py-4">
-            <p className="text-sm font-semibold text-rascal-text">No friends yet</p>
-            <p className="mt-1 text-xs leading-relaxed text-rascal-dim">
-              Chats travel directly between devices. Share your invite code, or
-              paste theirs above — no accounts, no servers.
-            </p>
+        {!mobile && (
+          <>
+            <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-rascal-muted">
+              Browse
+            </div>
             <button
-              onClick={() => void copyCodeFromCard()}
-              data-testid="empty-show-code"
-              className="mt-3 w-full rounded-lg bg-rascal-accent px-3 py-2 text-sm font-semibold text-white transition-colors duration-150 ease-smooth hover:brightness-110"
+              onClick={() => {
+                selectFriend(null)
+                onNavigate?.()
+              }}
+              className={`flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-sm transition-colors ${
+                selectedFriend === null && !selectedGroup
+                  ? 'bg-rascal-accent-soft font-medium text-rascal-accent-text'
+                  : 'text-rascal-dim hover:bg-rascal-el hover:text-rascal-text'
+              }`}
             >
-              {copiedCard ? 'Copied' : 'Copy my invite code'}
+              <Users size={16} strokeWidth={1.75} className="shrink-0 opacity-70" />
+              Friends
             </button>
-          </div>
+          </>
         )}
-        {orderedFriends.map((f) => {
+
+        <div className="px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-rascal-muted">
+          Direct messages
+        </div>
+        {visibleFriends.length === 0 && (
+          <p className="px-2 py-1.5 text-xs leading-relaxed text-rascal-muted">
+            {query.trim() ? 'No matches.' : 'No friends yet. Add one from the Friends view.'}
+          </p>
+        )}
+        {visibleFriends.map((f) => {
           const unread = unreadCount(messages[f.userId], lastRead[f.userId])
-          const fav = favorites[f.userId] !== undefined
+          const active = selectedFriend === f.userId
           return (
             <div
               key={f.userId}
-              data-testid="friend-row"
-              onClick={() => selectFriend(f.userId)}
-              className={`mt-1.5 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5 ${
-                selectedFriend === f.userId ? 'bg-white/5' : ''
+              data-testid="dm-row"
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors max-sm:min-h-14 ${
+                active
+                  ? 'bg-rascal-accent-soft font-medium text-rascal-accent-text'
+                  : 'text-rascal-dim hover:bg-rascal-el hover:text-rascal-text'
               }`}
             >
               <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setProfileUid(f.userId)
-                }}
-                title="View profile"
+                type="button"
+                onClick={() => setPeerProfileUid(f.userId)}
                 aria-label={`View ${f.displayName} profile`}
-                className="shrink-0 rounded-full hover:ring-2 hover:ring-rascal-accent"
+                title="View profile"
+                className="relative shrink-0 rounded-full"
               >
-                <PeerAvatar userId={f.userId} name={f.displayName} size={32} />
+                <PeerAvatar userId={f.userId} name={f.displayName} size={22} />
+                <span
+                  className={`absolute -bottom-px -right-px h-2 w-2 rounded-full border-[1.5px] border-rascal-panel ${
+                    f.online ? 'bg-rascal-primary' : 'bg-rascal-muted'
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-              {/* Presence dot = Discord-style ping indicator: green/amber/red
-                  by latency, exact ms on hover. Grey when offline. */}
-              <PingChip friendId={f.userId} />
-              <div className="min-w-0 flex-1">
-                <PeerName userId={f.userId} name={f.displayName} className="block truncate text-sm font-medium" />                <div className="truncate font-mono text-[10px] text-rascal-dim">
-                  {f.online ? 'online' : shortId(f.userId)}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  selectFriend(f.userId)
+                  onNavigate?.()
+                }}
+                className="min-w-0 flex-1 truncate text-left"
+              >
+                <PeerName userId={f.userId} name={f.displayName} />
+              </button>
               {unread > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rascal-accent px-1.5 text-[11px] font-semibold text-white">
+                <span className="rounded-full bg-rascal-primary px-1.5 num text-[11px] font-semibold leading-[18px] text-rascal-text">
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  toggleFavorite(f.userId)
-                }}
-                title={fav ? 'Unfavorite' : 'Favorite (pin to top)'}
-                aria-label={fav ? 'Unfavorite' : 'Favorite'}
-                className={`rounded p-1 leading-none hover:bg-white/10 ${fav ? 'text-rascal-amber' : 'text-rascal-dim/50 hover:text-rascal-amber'}`}
-              >
-                <Star size={15} fill={fav ? 'currentColor' : 'none'} />
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  const label = [...f.displayName].length > 30 ? `${[...f.displayName].slice(0, 30).join('')}…` : f.displayName
-                  if (window.confirm(`Remove ${label} as a friend? Chat history is kept.`))
-                    void unfriend(f.userId).catch(() => {})
-                }}
-                title="Remove friend"
-                aria-label="Remove friend"
-                data-testid="remove-friend"
-                className="rounded p-1 text-rascal-dim hover:bg-white/10 hover:text-rascal-red"
-              >
-                <X size={14} />
-              </button>
             </div>
           )
         })}
-        {recent.length > 0 && (
-          <div className="mt-4">
-            <div className="text-xs text-rascal-dim">
-              Recently removed
-            </div>
-            {recent.map((r) => (
-              <div
-                key={r.userId}
-                data-testid="recent-row"
-                className="mt-1.5 flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm text-rascal-dim">{r.displayName}</div>
-                  <div className="truncate font-mono text-[10px] text-rascal-dim">
-                    {shortId(r.userId)}
-                  </div>
-                </div>
-                <button
-                  onClick={() => void requestFriend(r.userId, r.displayName).catch(() => {})}
-                  title="Send friend request again (no code needed)"
-                  data-testid="readd-friend"
-                  className="flex shrink-0 items-center gap-1 rounded-md bg-rascal-accent/20 px-2 py-1 text-[11px] font-semibold text-rascal-accent hover:bg-rascal-accent/30"
-                >
-                  <UserPlus size={12} />
-                  Re-add
-                </button>
-                <button
-                  onClick={() => dropRecent(r.userId)}
-                  title="Forget"
-                  aria-label="Forget"
-                  className="rounded p-1 text-rascal-dim hover:text-rascal-text"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
+
+        <GroupsPanel onNavigate={onNavigate} query={query} />
+      </div>
+
+      {!mobile && !hideConnectionInfo && (
+        <div className="shrink-0 border-t border-rascal-line pb-2 pt-2">
+          <ConnectionHealth />
+        </div>
+      )}
+
+      <div className={`${mobile ? 'hidden' : 'flex'} shrink-0 items-center gap-2 border-t border-rascal-line p-3`}>
+        <button
+          onClick={() => setShowCode((v) => !v)}
+          data-testid="show-code"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left text-[12px] text-rascal-muted transition-colors hover:text-rascal-text"
+        >
+          <span data-testid="invite-code" className="min-w-0 flex-1 truncate font-mono">{showCode ? myCode : 'Invite code'}</span>
+        </button>
+        {showCode && (
+          <button
+            onClick={() => void copyCode()}
+            data-testid="invite-copy"
+            aria-label={copied ? 'Copied' : 'Copy invite code'}
+            title={copied ? 'Copied' : 'Copy invite code'}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+          >
+            {copied ? <Copy size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
+          </button>
         )}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-rascal-line px-3 py-2 text-[11px]">
+      <div className={`${mobile ? 'hidden' : 'flex'} shrink-0 items-center gap-2.5 border-t border-rascal-line bg-rascal-panel px-3 py-2.5`}>
         <button
-          onClick={() => setProfileUid(me.userId)}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:bg-rascal-side"
+          onClick={() => setProfileOpen(true)}
+          data-testid="rail-profile"
+          aria-label="My profile"
+          className="relative shrink-0 rounded-full"
         >
-          <ConnDot />
-          <span className="min-w-0 truncate font-semibold text-rascal-text">{me.name}</span>
+          <Avatar url={avatarUrl} name={identity.name} size={32} mine />
+          <span className="status-dot online" aria-hidden="true" />
         </button>
-        <AppVersion />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-semibold">{identity.name}</div>
+          <div className="truncate text-[11px] text-rascal-muted">Online</div>
+        </div>
         <button
           onClick={() => setSettingsOpen(true)}
           title="Settings (connection, devices, updates)"
           aria-label="Settings"
-          className="rounded-md p-1.5 text-rascal-dim transition-colors hover:bg-rascal-side hover:text-rascal-text"
+          className="grid h-8 w-8 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
         >
-          <Settings size={14} strokeWidth={1.75} />
+          <Settings size={16} strokeWidth={1.75} />
         </button>
       </div>
+
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
-      {profileUid && (
+      {profileOpen && (
         <ProfileModal
-          userId={profileUid}
-          onClose={() => setProfileUid(null)}
-          onCustomize={profileUid === me.userId ? () => setCustomizing(true) : undefined}
+          userId={identity.userId}
+          onClose={() => setProfileOpen(false)}
+          onCustomize={() => {
+            setProfileOpen(false)
+            setCustomizing(true)
+          }}
         />
       )}
+      {peerProfileUid && <ProfileModal userId={peerProfileUid} onClose={() => setPeerProfileUid(null)} />}
       {customizing && <CustomizeModal onClose={() => setCustomizing(false)} />}
     </div>
-  )
-}
-
-// Live signaling dot: green when at least one relay is connected, red when
-// none are, dim while unknown. Polled — cheap, synchronous, never throws.
-// Weak-connection banner: when almost no signaling relays are reachable
-// (captive portal, firewall, VPN, DNS trouble), SAY SO where invites live —
-// otherwise "request sent, nothing arrives" looks like an app bug.
-// Second case: relays are green but zero peers anywhere for a full minute
-// while you have friends/requests — devices can't reach each other directly
-// (same-WiFi isolation, firewall). That one needs network changes or TURN.
-function ConnHealth() {
-  const [weak, setWeak] = useState(false)
-  const [isolated, setIsolated] = useState(false)
-  const peerCount = useRef(0)
-  useEffect(() => {
-    let live = true
-    const poll = () => {
-      void import('../lib/session').then(({ diagnostics }) => {
-        if (!live) return
-        try {
-          const d = diagnostics()
-          if (!d || d.relays.length === 0) {
-            setWeak(false)
-            return
-          }
-          const up = d.relays.filter((r) => r.state === 'connected').length
-          setWeak(up <= 1)
-          const peers = (d.lobbyPeers ?? 0) + (d.dmPeers ?? 0) + (d.groupPeers ?? 0)
-          const hasPeople =
-            useApp.getState().friends.length > 0 || useApp.getState().requests.length > 0
-          if (up >= 2 && peers === 0 && hasPeople) peerCount.current += 1
-          else peerCount.current = 0
-          setIsolated(peerCount.current >= 4)
-        } catch {
-          setWeak(false)
-        }
-      })
-    }
-    poll()
-    const t = setInterval(poll, 15000)
-    return () => {
-      live = false
-      clearInterval(t)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  if (!weak && !isolated) return null
-  return (
-    <div
-      data-testid="conn-health"
-      className="mb-2 rounded-lg border border-rascal-amber/50 bg-rascal-amber/10 p-2 text-[11px] leading-relaxed"
-    >
-      {weak ? (
-        <>
-          <span className="font-semibold text-rascal-amber">Weak connection.</span>{' '}
-          <span className="text-rascal-dim">
-            Almost no signaling relays reachable — invites and messages may not
-            arrive. Check internet, VPN, firewall, or try another network. Details
-            in Settings → Connection.
-          </span>
-        </>
-      ) : (
-        <>
-          <span className="font-semibold text-rascal-amber">No route to peers.</span>{' '}
-          <span className="text-rascal-dim">
-            Relays are fine but no device answers — same-WiFi isolation or a
-            firewall is likely blocking direct connections. Try another network
-            (or Tailscale), or add a TURN server in Settings → Network relay.
-          </span>
-        </>
-      )}
-    </div>
-  )
-}
-
-function ConnDot() {  const [connected, setConnected] = useState<number | null>(null)
-  useEffect(() => {
-    let live = true
-    const poll = () => {
-      void import('../lib/session').then(({ diagnostics }) => {
-        if (!live) return
-        try {
-          const d = diagnostics()
-          if (!d) {
-            setConnected(null)
-            return
-          }
-          setConnected(d.relays.filter((r) => r.state === 'connected').length)
-        } catch {
-          setConnected(null)
-        }
-      })
-    }
-    poll()
-    const t = setInterval(poll, 10000)
-    return () => {
-      live = false
-      clearInterval(t)
-    }
-  }, [])
-  const cls =
-    connected === null
-      ? 'text-rascal-dim'
-      : connected > 0
-        ? 'text-rascal-green'
-        : 'text-rascal-red'
-  const title =
-    connected === null
-      ? 'Connection status unknown'
-      : connected > 0
-        ? `Connected (${connected} relays) - ready for invites and calls`
-        : 'No signaling connection - invites and calls cannot work. See Settings > Connection.'
-  return (
-    <span className={cls} title={title}>
-      ●
-    </span>
-  )
-}
-
-function AppVersion() {
-  const [version, setVersion] = useState<string>('')
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    void import('@tauri-apps/api/app')
-      .then(async ({ getVersion }) => {
-        try {
-          const v = await getVersion()
-          if (live) setVersion(v)
-        } catch {
-          if (live) setVersion('web')
-        }
-      })
-      .catch(() => {
-        if (live) setVersion('web')
-      })
-    return () => {
-      live = false
-    }
-  }, [])
-  if (!version) return null
-
-  async function check() {
-    if (busy) return
-    setBusy(true)
-    setNote('checking…')
-    try {
-      const { checkForUpdates } = await import('../lib/updater')
-      setNote(await checkForUpdates(true))
-    } catch {
-      setNote('check failed')
-    } finally {
-      setBusy(false)
-      setTimeout(() => setNote(null), 5000)
-    }
-  }
-
-  return (
-    <button
-      onClick={() => void check()}
-      title={note ?? `Rascals v${version} - click to check for updates (an update banner appears up top when one is found)`}
-      className="shrink-0 rounded px-1 font-mono text-[10px] hover:bg-white/5 hover:text-rascal-text"
-    >
-      {busy ? '...' : note ? `${note.slice(0, 28)}` : `v${version} beta`}
-    </button>
   )
 }

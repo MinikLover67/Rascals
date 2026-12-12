@@ -60,7 +60,7 @@ export default function PingChip({
     >
       <span className={`inline-block shrink-0 rounded-full transition-colors ${compact ? 'h-1.5 w-1.5' : 'h-2 w-2'} ${color}`} />
       <span
-        className={`font-mono text-[10px] text-rascal-dim opacity-0 transition-opacity duration-150 group-hover:opacity-100 ${
+        className={`font-mono text-[11px] text-rascal-dim opacity-0 transition-opacity duration-150 group-hover:opacity-100 ${
           compact ? 'hidden' : ''
         }`}
       >

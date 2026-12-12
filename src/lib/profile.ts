@@ -158,7 +158,7 @@ export async function loadPeerProfile(userId: string): Promise<PeerProfile | nul
     if (typeof raw.themePrimary !== 'string') return null
     return {
       themePrimary: raw.themePrimary,
-      themeAccent: typeof raw.themeAccent === 'string' ? raw.themeAccent : '#7c6cff',
+      themeAccent: typeof raw.themeAccent === 'string' ? raw.themeAccent : '#80c776',
       nameStyle: typeof raw.nameStyle === 'string' ? raw.nameStyle : 'default',
       bio: typeof raw.bio === 'string' ? raw.bio.slice(0, 200) : '',
       avatarMime: typeof raw.avatarMime === 'string' ? raw.avatarMime : null,

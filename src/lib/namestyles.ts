@@ -146,13 +146,13 @@ export function nameStyleProps(id: string | undefined): CSSProperties {
 }
 
 export const BANNER_PRESETS: Array<{ id: string; label: string; css: string }> = [
-  { id: 'sunset', label: 'Sunset', css: 'linear-gradient(120deg, #ff9a3c, #ff4d6d)' },
-  { id: 'ocean', label: 'Ocean', css: 'linear-gradient(120deg, #0ea5e9, #7c6cff)' },
-  { id: 'grape', label: 'Grape', css: 'linear-gradient(120deg, #7c6cff, #e879f9)' },
-  { id: 'forest', label: 'Forest', css: 'linear-gradient(120deg, #0d9b52, #b8f135)' },
-  { id: 'ember', label: 'Ember', css: 'linear-gradient(120deg, #3a0d0d, #ff4d2e)' },
-  { id: 'mono', label: 'Mono', css: 'linear-gradient(120deg, #26272f, #101014)' },
-  { id: 'aurora', label: 'Aurora', css: 'linear-gradient(120deg, #3ddcff, #3ddc84, #7c6cff)' },
+  { id: 'meadow', label: 'Meadow', css: 'linear-gradient(120deg, #255a41, #5da271)' },
+  { id: 'forest', label: 'Forest', css: 'linear-gradient(120deg, #3c4d3e, #6b8f6e)' },
+  { id: 'ocean', label: 'Ocean', css: 'linear-gradient(120deg, #324e90, #53a2c7)' },
+  { id: 'rose', label: 'Rose', css: 'linear-gradient(120deg, #713b4b, #a65f70)' },
+  { id: 'sand', label: 'Sand', css: 'linear-gradient(120deg, #b45309, #d9a441)' },
+  { id: 'grape', label: 'Grape', css: 'linear-gradient(120deg, #5b4a8a, #8d7fc0)' },
+  { id: 'mono', label: 'Mono', css: 'linear-gradient(120deg, #3a3f4d, #23262e)' },
 ]
 
 export function bannerPresetCss(id: string | undefined): string | null {

@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent } from 'react'
-import { Check, ChevronLeft, Copy, Paperclip, Pencil, Phone, Pin, PinOff, Reply, Search, SendHorizontal, Settings, SmilePlus, Trash2, Users, X } from 'lucide-react'
+import { Check, ChevronLeft, Copy, Lock, Paperclip, Pencil, Phone, Pin, PinOff, Reply, Search, Send, Settings, SmilePlus, Trash2, Users, X } from 'lucide-react'
 import AttachmentCard from './AttachmentCard'
-import { PeerAvatar } from './Avatar'
-import GifPicker from './GifPicker'
-import PingChip from './PingChip'
 import ProfileModal from './ProfileModal'
+import Avatar, { PeerAvatar } from './Avatar'
+import GifPicker from './GifPicker'
 import GroupInfoModal from './GroupInfoModal'
 import SettingsModal from './SettingsModal'
 import VoiceButton from './VoiceButton'
 import VoiceParticipants from './VoiceParticipants'
 import YouTubeCard from './YouTubeCard'
 import { QUICK_REACTIONS } from '../lib/emoji'
+import { toastError } from '../lib/feedback'
 import { chatFor, isGroupChat } from '../lib/chatapi'
 import { playSound } from '../lib/sound'
 import { getVoice } from '../lib/session'
@@ -64,12 +64,12 @@ function Ticks({ m }: { m: ChatMessage }) {
     return <span className="inline-block h-2 w-2 rounded-full border border-current opacity-60" title="queued - will send when they are online" />
   if (m.status === 'sent')
     return (
-      <span className="text-rascal-dim" title="sent">
+      <span className="ml-1.5 inline-flex align-[-2px] text-white/70" title="sent">
         <CheckSvg />
       </span>
     )
   return (
-    <span className="text-rascal-green" title="delivered">
+    <span className="ml-1.5 inline-flex align-[-2px] text-white" title="delivered">
       <CheckSvg double />
     </span>
   )
@@ -124,31 +124,49 @@ function Bubble({
   m,
   chatKey,
   myId,
+  myName,
   senderName,
+  senderOnline,
   replyTarget,
+  replyName,
   pinned,
   onReply,
   onEdit,
   onDelete,
-  first,
-  last,
+  onProfile,
 }: {
   m: ChatMessage
   chatKey: string
   myId: string
-  senderName: string | null
+  myName: string
+  senderName: string
+  senderOnline: boolean
   replyTarget: ChatMessage | undefined
+  replyName?: string
   pinned: boolean
   onReply: (m: ChatMessage) => void
   onEdit: (m: ChatMessage) => void
   onDelete: (m: ChatMessage) => void
-  /** First/last message of its author group (name + time show once). */
-  first: boolean
-  last: boolean
+  onProfile: (uid: string) => void
 }) {
   const [picking, setPicking] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [codeCopied, setCodeCopied] = useState(false)
   const copyTimer = useRef<number | null>(null)
+  function handleContentClick(e: React.MouseEvent<HTMLDivElement>) {
+    const copyBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-copy-code]')
+    if (copyBtn) {
+      e.preventDefault()
+      e.stopPropagation()
+      try {
+        void navigator.clipboard?.writeText(decodeURIComponent(copyBtn.getAttribute('data-copy-code') ?? ''))
+      } catch { /* clipboard unavailable — code stays selectable */ }
+      setCodeCopied(true)
+      window.setTimeout(() => setCodeCopied(false), 3000)
+      return
+    }
+    onMessageLinkClick(e)
+  }
   const ytId = m.deleted || m.file ? null : extractYouTubeId(m.body)
 
   async function copyMessage() {
@@ -179,8 +197,9 @@ function Bubble({
   if (m.sys) {
     return (
       <div className="flex justify-center">
-        <div className="rounded-full bg-white/5 px-3 py-1 text-[11px] italic text-rascal-dim">
-          {m.body} - {fmtTime(m.ts)}
+        <div className="flex items-center gap-3 rounded-[10px] border border-rascal-primary bg-rascal-panel px-4 py-3 text-[13px] text-rascal-text">
+          <span>{m.body}</span>
+          <span className="text-[11px] text-rascal-muted">{fmtTime(m.ts)}</span>
         </div>
       </div>
     )
@@ -188,52 +207,78 @@ function Bubble({
   if (m.deleted) {
     return (
       <div className={`flex ${m.mine ? 'justify-end' : 'justify-start'}`}>
-        <div className="rounded-xl bg-white/[0.03] px-3 py-1.5 text-xs italic text-rascal-dim">
+        <div className="rounded-[14px] border border-rascal-line bg-rascal-panel px-[14px] py-[10px] text-[13px] text-rascal-muted">
           message deleted
         </div>
       </div>
     )
   }
   return (
-    <div id={`msg-${m.id}`} className={`group flex scroll-mt-4 ${m.mine ? 'justify-end' : 'justify-start'}`}>
-      <div
-        className={`msg-body max-w-[75%] rounded-2xl px-3 py-2 ${
-          m.mine
-            ? 'msg-mine rounded-br-md bg-rascal-accent text-[var(--accent-ink)]'
-            : 'rounded-bl-md border border-rascal-line bg-rascal-side'
-        }`}
+    <div id={`msg-${m.id}`} className={`group flex max-w-[68%] gap-3 scroll-mt-4 ${m.mine ? 'ml-auto flex-row-reverse' : ''}`}>
+      <button
+        type="button"
+        onClick={() => onProfile(m.mine ? myId : (m.sender ?? m.friendId))}
+        aria-label={`View ${senderName} profile`}
+        title="View profile"
+        className="relative shrink-0 self-start rounded-full"
       >
-        {senderName && first && (
-          <div className="mb-0.5 truncate text-[11px] font-semibold text-rascal-accent" title={senderName}>{senderName}</div>
+        {m.mine ? (
+          <Avatar name={myName} size={32} mine />
+        ) : (
+          <PeerAvatar userId={m.sender ?? m.friendId} name={senderName} size={32} />
         )}
-        {pinned && (
-          <div className={`mb-1 text-[10px] ${m.mine ? 'text-white/70' : 'text-rascal-amber'}`}>
-            Pinned
-          </div>
-        )}
-        {replyTarget && !replyTarget.deleted && (
-          <div
-            onClick={() => jumpToMsg(replyTarget.id)}
-            title="Jump to original message"
-            className={`mb-1.5 cursor-pointer truncate rounded-md border-l-2 px-2 py-1 text-xs opacity-80 hover:opacity-100 ${
-              m.mine ? 'border-white/50 bg-black/20' : 'border-rascal-accent bg-black/20'
-            }`}
+        <span className={`status-dot ${senderOnline ? 'online' : 'offline'}`} aria-hidden="true" />
+      </button>
+      <div className={`flex min-w-0 flex-col gap-1 ${m.mine ? 'items-end' : ''}`}>
+        <div className={`flex items-baseline gap-2 px-0.5 ${m.mine ? 'flex-row-reverse' : ''}`}>
+          <button
+            type="button"
+            onClick={() => onProfile(m.mine ? myId : (m.sender ?? m.friendId))}
+            aria-label={`View ${senderName} profile`}
+            title={senderName}
+            className="truncate text-left text-[13px] font-semibold"
           >
-            {(replyTarget.body || replyTarget.file?.name || 'attachment').slice(0, 120)}
-          </div>
-        )}
-        {m.file && <AttachmentCard chatKey={chatKey} m={m} />}
-        {m.body && (
-          <div
-            className="text-sm leading-relaxed break-words"
-            dangerouslySetInnerHTML={{ __html: renderMarkdown(m.body) }}
-            onClickCapture={onMessageLinkClick}
-          />
-        )}
-        {ytId && <YouTubeCard videoId={ytId} />}
+            {senderName}
+          </button>
+          <span className="shrink-0 text-[11px] text-rascal-muted" data-volatile="timestamp">
+            {fmtTime(m.ts)}{m.editedAt ? ' (edited)' : ''}
+          </span>
+        </div>
+        <div
+          className={`msg-body w-fit max-w-full border px-[14px] py-[10px] text-sm leading-[1.5] ${
+            m.mine
+              ? 'msg-mine rounded-[14px] rounded-br-[6px] border-rascal-accent bg-rascal-accent text-white'
+              : 'rounded-[14px] rounded-bl-[6px] border-rascal-line bg-rascal-panel text-rascal-text'
+          }`}
+        >
+          {replyTarget && !replyTarget.deleted && (
+            <div
+              onClick={() => jumpToMsg(replyTarget.id)}
+              title="Jump to original message"
+              className={`mb-1.5 cursor-pointer border-l-2 pl-2 text-[12.5px] leading-[1.43] ${
+                m.mine ? 'border-white/50 text-white/85' : 'border-rascal-primary text-rascal-dim'
+              }`}
+            >
+              {replyName && (
+                <b className={`block text-[11.5px] font-semibold ${m.mine ? 'text-white' : 'text-rascal-accent-text'}`}>{replyName}</b>
+              )}
+              <span className="block truncate">{(replyTarget.body || replyTarget.file?.name || 'attachment').slice(0, 120)}</span>
+            </div>
+          )}
+          {m.file && <AttachmentCard chatKey={chatKey} m={m} />}
+          {m.body && (
+            <div
+              className="inline text-sm leading-[1.5] break-words"
+              dangerouslySetInnerHTML={{ __html: codeCopied ? renderMarkdown(m.body).replace(">Copy</button>", ">Copied</button>") : renderMarkdown(m.body) }}
+              onClickCapture={handleContentClick}
+            />
+          )}
+          <Ticks m={m} />
+          {ytId && <YouTubeCard videoId={ytId} />}
+        </div>
         <ReactionChips chatKey={chatKey} msgId={m.id} myId={myId} />
         {picking && (
-          <div className="mt-1.5 flex flex-wrap gap-1 rounded-lg bg-black/25 p-1.5">
+          <div className="mt-1.5 flex flex-wrap gap-1 rounded-md bg-rascal-el p-1.5">
             {QUICK_REACTIONS.map((e) => (
               <button
                 key={e}
@@ -241,32 +286,25 @@ function Bubble({
                   setPicking(false)
                   void chatFor(chatKey).sendReaction(chatKey, m.id, e).catch(() => {})
                 }}
-                className="rounded-md px-1.5 py-0.5 text-lg hover:bg-white/10"
+                title={`React with ${e}`}
+                aria-label={`React with ${e}`}
+                className="rounded-md px-1.5 py-0.5 text-lg hover:bg-rascal-panel"
               >
                 {e}
               </button>
             ))}
           </div>
         )}
-        <div
-          className={`mt-1 flex items-center gap-1.5 text-[10px] ${
-            m.mine ? 'text-white/70' : 'text-rascal-dim'
-          }`}
-        >
-          <span data-volatile="timestamp">{last && fmtTime(m.ts)}</span>
-          {m.editedAt && <span>(edited)</span>}
-          <Ticks m={m} />
-          {!m.sys && (
-            <span className="pointer-events-none flex gap-1 opacity-0 transition-opacity duration-200 ease-smooth group-hover:pointer-events-auto group-hover:opacity-100 group-hover:delay-100">
-              <button onClick={() => onReply(m)} title="Reply" aria-label="Reply" className="rounded p-1 hover:bg-white/10 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-rascal-accent"><Reply size={14} /></button>
-              <button onClick={() => setPicking((v) => !v)} title="React" aria-label="React" className="rounded p-1 hover:bg-white/10 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-rascal-accent"><SmilePlus size={14} /></button>
-              <button onClick={() => void copyMessage()} title="Copy message" aria-label="Copy message" className="rounded p-1 hover:bg-white/10 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-rascal-accent">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
-              <button onClick={() => { void chatFor(chatKey).sendPin(chatKey, m.id, !pinned).catch(() => {}) }} title={pinned ? 'Unpin' : 'Pin'} aria-label={pinned ? 'Unpin' : 'Pin'} className="rounded p-1 hover:bg-white/10 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-rascal-accent">{pinned ? <PinOff size={14} /> : <Pin size={14} />}</button>
-              {m.mine && !m.file && !m.sys && <button onClick={() => onEdit(m)} title="Edit" aria-label="Edit" className="rounded p-1 hover:bg-white/10 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-rascal-accent"><Pencil size={14} /></button>}
-              {m.mine && !m.sys && <button onClick={() => onDelete(m)} title="Delete" aria-label="Delete" className="rounded p-1 hover:bg-white/10 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-rascal-accent"><Trash2 size={14} /></button>}
-            </span>
-          )}
-        </div>
+        {!m.sys && (
+          <span className="pointer-events-none flex gap-1 opacity-0 transition-opacity duration-200 ease-smooth group-hover:pointer-events-auto group-hover:opacity-100 group-hover:delay-100">
+            <button onClick={() => onReply(m)} title="Reply" aria-label="Reply" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Reply size={14} /></button>
+            <button onClick={() => setPicking((v) => !v)} title="React" aria-label="React" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><SmilePlus size={14} /></button>
+            <button onClick={() => void copyMessage()} title="Copy message" aria-label="Copy message" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+            <button onClick={() => void chatFor(chatKey).sendPin(chatKey, m.id, !pinned).catch(() => {})} title={pinned ? 'Unpin' : 'Pin'} aria-label={pinned ? 'Unpin' : 'Pin'} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary">{pinned ? <PinOff size={14} /> : <Pin size={14} />}</button>
+            {m.mine && !m.file && !m.sys && <button onClick={() => onEdit(m)} title="Edit" aria-label="Edit" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Pencil size={14} /></button>}
+            {m.mine && !m.sys && <button onClick={() => onDelete(m)} title="Delete" aria-label="Delete" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Trash2 size={14} /></button>}
+          </span>
+        )}
       </div>
     </div>
   )
@@ -341,7 +379,7 @@ function VoiceHeaderButton({ chatKey, isGroup, title }: { chatKey: string; isGro
     const inCallWith = voice.call && voice.call.peerId === chatKey
     return (
       <>
-        {err && <span className="max-w-40 truncate text-[11px] text-red-300" title={err}>{err}</span>}
+        {err && <span className="max-w-40 truncate text-[11px] text-rascal-red" title={err}>{err}</span>}
         <button
           onClick={() => {
             setErr(null)
@@ -352,11 +390,11 @@ function VoiceHeaderButton({ chatKey, isGroup, title }: { chatKey: string; isGro
           }}
           disabled={!!inCallWith}
           data-testid="call-button"
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-rascal-dim hover:bg-white/5 hover:text-rascal-text disabled:opacity-50"
+          aria-label={inCallWith ? 'In call' : 'Start a voice call'}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text disabled:opacity-50"
           title={inCallWith ? 'In call (controls below)' : 'Start a voice call'}
         >
-          <Phone size={14} />
-          {inCallWith ? 'In call…' : 'Call'}
+          <Phone size={16} strokeWidth={1.75} />
         </button>
       </>
     )
@@ -365,7 +403,7 @@ function VoiceHeaderButton({ chatKey, isGroup, title }: { chatKey: string; isGro
   const joined = voice.channel?.chatKey === chatKey
   return (
     <>
-      {err && <span className="max-w-40 truncate text-[11px] text-red-300" title={err}>{err}</span>}
+      {err && <span className="max-w-40 truncate text-[11px] text-rascal-red" title={err}>{err}</span>}
       <button
         onClick={() => {
           setErr(null)
@@ -376,11 +414,11 @@ function VoiceHeaderButton({ chatKey, isGroup, title }: { chatKey: string; isGro
             })
           }
         }}
-        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:bg-white/5 hover:text-rascal-text ${joined ? 'text-rascal-green' : 'text-rascal-dim'}`}
+        aria-label={joined ? 'Leave voice channel' : 'Join voice channel'}
+        className={`grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors hover:bg-rascal-el hover:text-rascal-text ${joined ? 'text-rascal-accent-text' : 'text-rascal-muted'}`}
         title={joined ? 'Leave voice channel' : 'Join voice channel'}
       >
-        <Phone size={14} />
-        {joined ? 'Voice: on' : 'Voice'}
+        <Phone size={16} strokeWidth={1.75} />
       </button>
     </>
   )
@@ -395,6 +433,42 @@ function VoiceStrip({ chatKey }: { chatKey: string }) {
   return <VoiceParticipants />
 }
 
+/** Staged-file card (21st uiable attachment-vertical inspired): thumbnail or
+ *  type tile, filename, size + staged state, remove action. */
+function PendingFileCard({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const [thumb] = useState<string | null>(() =>
+    file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+  )
+  useEffect(() => {
+    return () => {
+      if (thumb) URL.revokeObjectURL(thumb)
+    }
+  }, [thumb])
+  const ext = file.name.includes('.')
+    ? file.name.slice(file.name.lastIndexOf('.') + 1, file.name.lastIndexOf('.') + 4).toUpperCase()
+    : 'FILE'
+  return (
+    <div data-testid="pending-file" data-filename={file.name} className="flex items-center gap-2.5 rounded-[10px] border border-rascal-accent/40 bg-rascal-panel px-2.5 py-2">
+      {thumb ? (
+        <img src={thumb} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-md object-cover" />
+      ) : (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rascal-el text-[11px] font-bold text-rascal-dim">{ext}</span>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-xs font-semibold" title={file.name}>{file.name}</div>
+        <div className="text-[11px] text-rascal-muted">{fmtBytes(file.size)} · staged</div>
+      </div>
+      <button
+        onClick={onRemove}
+        title="Remove"
+        aria-label={`Remove ${file.name}`}
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+      >
+        <X size={14} />
+      </button>
+    </div>
+  )
+}
 function ChatPanelInner({ chatKey }: { chatKey: string }) {
   const identity = useApp((s) => s.identity)
   const selectFriend = useApp((s) => s.selectFriend)
@@ -548,12 +622,13 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
       else if (gifOpen) setGifOpen(false)
       else if (settingsOpen) setSettingsOpen(false)
       else if (infoOpen) setInfoOpen(false)
+      else if (profileUid) setProfileUid(null)
       else if (searchOpen) setSearchOpen(false)
       else if (replyTo) setReplyTo(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [editing, gifOpen, settingsOpen, infoOpen, searchOpen, replyTo])
+  }, [editing, gifOpen, settingsOpen, infoOpen, searchOpen, replyTo, profileUid])
 
   // Staged attachments: drops and the Attach button park files here until
   // the user presses Enter/Send. Declared with the other hooks (above the
@@ -609,11 +684,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
   const title = isGroup ? group.name : (friend?.displayName ?? '')
   const shortTitle = [...title].length > 24 ? `${[...title].slice(0, 24).join('')}…` : title
   const online = isGroup ? groupOnline : (friend?.online ?? false)
-  const statusText = isGroup
-    ? `${group.members.length} member${group.members.length === 1 ? '' : 's'} - end-to-end encrypted`
-    : online
-      ? 'online - end-to-end encrypted'
-      : 'offline - messages queue + sync later'
+  const isServerChannel = isGroup && !!group?.serverId
   // Freshness check against the last typing ping (re-evaluated on renders).
   // eslint-disable-next-line react/purity
   const typing = Date.now() - typingTs < 4000
@@ -633,7 +704,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
       typingOn.current = false
       playSound('send')
       await api.sendTyping(chatKey, false).catch(() => {})
-      if (text) await api.sendText(chatKey, text, replyTo).catch(() => {})
+      if (text) await api.sendText(chatKey, text, replyTo).catch(() => toastError('Message not sent', 'Check your connection — queued messages retry automatically.'))
       for (const f of staged) {
         const err = await api.sendFile(chatKey, f, f.name, {})
         if (err) {
@@ -691,7 +762,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
 
   async function saveEdit() {
     if (!editing) return
-    await api.sendEdit(chatKey, editing, editText).catch(() => {})
+    await api.sendEdit(chatKey, editing, editText).catch(() => toastError('Could not edit message', 'Try again in a moment.'))
     setEditing(null)
     setEditText('')
   }
@@ -699,65 +770,75 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
   const replyMsg = replyTo ? byId.get(replyTo) : undefined
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-rascal-line px-4 py-2.5">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex h-16 shrink-0 items-center gap-2 overflow-hidden border-b border-rascal-line bg-rascal-panel pl-6 pr-4">
         {/* Mobile: back to the chat list (Discord-style single-pane mode). */}
         <button
           onClick={() => (isGroup ? selectGroup(null) : selectFriend(null))}
           aria-label="Back to chats"
           title="Back"
-          className="lg:hidden -ml-1.5 rounded-md p-1.5 text-rascal-dim transition-colors hover:bg-white/5 hover:text-rascal-text"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text sm:hidden"
         >
           <ChevronLeft size={18} />
         </button>
-        {/* DM chats: the presence dot doubles as the Discord-style ping
-            indicator — hover for the measured round-trip time in ms. */}
-        {!isGroup && friend ? (
-          <PingChip friendId={friend.userId} />
+        {isServerChannel ? (
+          <>
+            <h1 className="min-w-0 shrink truncate text-[15px] font-semibold">
+              <span className="mr-0.5 font-medium text-rascal-muted">#</span>
+              {title}
+            </h1>
+            <span className="flex shrink-0 items-center gap-1.5 text-xs text-rascal-muted" title="Peer-to-peer, end-to-end encrypted">
+              <Lock size={13} strokeWidth={1.75} className="text-rascal-accent-text" />
+            </span>
+          </>
+        ) : isGroup ? (
+          <>
+            <h1 className="min-w-0 shrink truncate text-[15px] font-semibold">{title}</h1>
+            <span className="flex shrink-0 items-center gap-1.5 text-xs text-rascal-muted">
+              {group?.members.length ?? 0} members
+            </span>
+          </>
         ) : (
-          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${online ? 'bg-rascal-green' : 'bg-rascal-dim/40'}`} />
+          <>
+            <h1 className="min-w-0 shrink truncate text-[15px] font-semibold">
+              <span className="mr-0.5 font-medium text-rascal-muted">@</span>
+              {title}
+            </h1>
+            <span className="flex shrink-0 items-center gap-1.5 text-xs text-rascal-muted">
+              <span className={`status-dot ${online ? 'online' : 'offline'}`} style={{ position: 'static', display: 'inline-block' }} aria-hidden="true" />
+              {online ? 'online' : 'offline'}
+            </span>
+          </>
         )}
-        {!isGroup && friend ? (
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          <VoiceHeaderButton chatKey={chatKey} isGroup={isGroup} title={title} />
+          {isGroup && (
+            <button
+              onClick={() => setInfoOpen(true)}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+              title="Group members"
+              aria-label="Group members"
+            >
+              <Users size={16} strokeWidth={1.75} />
+            </button>
+          )}
           <button
-            onClick={() => setProfileUid(friend.userId)}
-            title="View profile"
-            className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-0.5 text-left hover:bg-white/5"
+            onClick={() => setSearchOpen((v) => !v)}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+            title="Search this chat"
+            aria-label="Search this chat"
           >
-            <PeerAvatar userId={friend.userId} name={friend.displayName} size={24} />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</span>
+            <Search size={16} strokeWidth={1.75} />
           </button>
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</span>
-        )}
-        <span className="hidden text-xs text-rascal-dim lg:inline">{statusText}</span>
-        <div className="flex-1" />
-        <VoiceHeaderButton chatKey={chatKey} isGroup={isGroup} title={title} />
-        {isGroup && (
           <button
-            onClick={() => setInfoOpen(true)}
-            className="rounded-md p-1.5 text-rascal-dim hover:bg-white/5 hover:text-rascal-text"
-            title="Group members"
-            aria-label="Group members"
+            onClick={() => setSettingsOpen(true)}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+            title="Settings"
+            aria-label="Settings"
           >
-            <Users size={16} />
+            <Settings size={16} strokeWidth={1.75} />
           </button>
-        )}
-        <button
-          onClick={() => setSearchOpen((v) => !v)}
-          className="rounded-md p-1.5 text-rascal-dim hover:bg-white/5 hover:text-rascal-text"
-          title="Search this chat"
-          aria-label="Search this chat"
-        >
-          <Search size={16} />
-        </button>
-        <button
-          onClick={() => setSettingsOpen(true)}
-          className="rounded-md p-1.5 text-rascal-dim hover:bg-white/5 hover:text-rascal-text"
-          title="Settings"
-          aria-label="Settings"
-        >
-          <Settings size={16} />
-        </button>
+        </div>
       </div>
       <PinsStrip chatKey={chatKey} byId={byId} />
       <VoiceStrip chatKey={chatKey} />
@@ -768,7 +849,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search messages and files..."
             autoFocus
-            className="w-full rounded-lg border border-rascal-line bg-rascal-panel px-3 py-1.5 text-sm outline-none focus:border-rascal-accent"
+            className="w-full rounded-md border border-rascal-line bg-rascal-panel px-3 py-1.5 text-sm outline-none focus:border-rascal-primary"
           />
           {q && (
             <div className="mt-1 text-[11px] text-rascal-dim">
@@ -793,7 +874,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
             markReadNow(chatKey)
           }
         }}
-        className="absolute inset-0 space-y-2 overflow-y-auto p-4 scroll-thin"
+        className="feed-dots absolute inset-0 flex flex-col gap-4 overflow-y-auto p-4 sm:p-6 scroll-thin"
       >
         {visible.length === 0 && (
           <div className="mt-10 text-center text-sm text-rascal-dim">
@@ -801,8 +882,8 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
           </div>
         )}
         {groups.map((g, gi) => (
-          <div key={g[0].m.id + '-' + gi} className="space-y-1">
-            {g.map(({ m, day, showDay }, i) => (
+          <div key={g[0].m.id + '-' + gi} className="flex flex-col gap-4">
+            {g.map(({ m, day, showDay }) => (
               <div key={m.id}>
                 {showDay && (
                   <div className="my-3 flex items-center gap-2 text-[11px] text-rascal-dim">
@@ -815,27 +896,39 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
                   m={m}
                   chatKey={chatKey}
                   myId={myId}
-                  senderName={isGroup && !m.mine ? nameOf(m.sender ?? '') : null}
+                  myName={myName}
+                  senderName={m.mine ? 'You' : nameOf(m.sender ?? chatKey)}
+                  senderOnline={
+                    m.mine
+                      ? true
+                      : (friends.find((f) => f.userId === (m.sender ?? chatKey))?.online ?? false)
+                  }
                   replyTarget={m.replyTo ? byId.get(m.replyTo) : undefined}
+                  replyName={
+                    m.replyTo && byId.get(m.replyTo)
+                      ? byId.get(m.replyTo)!.mine
+                        ? 'You'
+                        : nameOf(byId.get(m.replyTo)!.sender ?? byId.get(m.replyTo)!.friendId)
+                      : undefined
+                  }
                   pinned={pinnedSet.has(m.id)}
                   onReply={(x) => setReplyTo(x.id)}
                   onEdit={(x) => {
                     setEditing(x.id)
                     setEditText(x.body)
                   }}
+                  onProfile={setProfileUid}
                   onDelete={(x) => {
                     if (window.confirm('Delete this message for everyone?'))
-                      void api.sendDelete(chatKey, x.id).catch(() => {})
+                      void api.sendDelete(chatKey, x.id).catch(() => toastError('Could not delete message', 'Try again in a moment.'))
                   }}
-                  first={i === 0}
-                  last={i === g.length - 1}
                 />
               </div>
             ))}
           </div>
         ))}
         {typing && (
-          <div className="truncate text-xs italic text-rascal-dim">
+          <div className="truncate text-xs text-rascal-dim">
             {typingLabel} is typing…
           </div>
         )}
@@ -843,7 +936,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
       {!stuck && (
         <button
           onClick={scrollToBottom}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-rascal-accent px-3 py-1 text-xs font-semibold text-white shadow-panel"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-lg bg-rascal-accent px-3 py-1 text-xs font-semibold text-white shadow-panel"
         >
           ↓ {newCount > 0 ? `${newCount} new message${newCount === 1 ? '' : 's'}` : 'Scroll to bottom'}
         </button>
@@ -875,62 +968,27 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
                 if (e.key === 'Escape') setEditing(null)
               }}
               autoFocus
-              className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-accent"
+              className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-primary"
             />
-            <button onClick={() => void saveEdit()} className="rounded-lg bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white">
+            <button onClick={() => void saveEdit()} className="rounded-md bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white">
               Save
             </button>
-            <button onClick={() => setEditing(null)} className="rounded-lg bg-white/5 px-3 py-1.5 text-sm text-rascal-dim hover:text-rascal-text">
+            <button onClick={() => setEditing(null)} className="rounded-md bg-rascal-el/60 px-3 py-1.5 text-sm text-rascal-dim hover:text-rascal-text">
               Cancel
             </button>
           </div>
         </div>
       )}
 
-      <div className="border-t border-rascal-line p-3">
+      <div className="px-4 pb-4 pt-4 sm:px-6 sm:pb-6">
         {pending.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="pending-tray">
+          <div className="mb-2 flex flex-col gap-1.5" data-testid="pending-tray">
             {pending.map((f, i) => (
-              <span
-                key={`${f.name}-${f.size}-${i}`}
-                data-testid="pending-file"
-                data-filename={f.name}
-                className="flex max-w-56 items-center gap-1.5 rounded-lg border border-rascal-accent/40 bg-rascal-accent/10 px-2 py-1 text-xs"
-              >
-                <span className="min-w-0 flex-1 truncate" title={f.name}>
-                  {f.name}
-                </span>
-                <span className="shrink-0 text-[10px] text-rascal-dim">{fmtBytes(f.size)}</span>
-                <button
-                  onClick={() => setPending((prev) => prev.filter((_, j) => j !== i))}
-                  title="Remove"
-                  aria-label={`Remove ${f.name}`}
-                  className="shrink-0 rounded p-0.5 text-rascal-dim hover:bg-white/10 hover:text-rascal-text"
-                >
-                  <X size={12} />
-                </button>
-              </span>
+              <PendingFileCard key={`${f.name}-${f.size}-${i}`} file={f} onRemove={() => setPending((prev) => prev.filter((_, j) => j !== i))} />
             ))}
           </div>
-        )}
-        <div className="flex items-end gap-2">
+        )}        <div className="flex flex-col gap-1 rounded-[16px] border border-rascal-line bg-rascal-panel p-2 pl-4 shadow-panel transition-[border-color,box-shadow] duration-200 focus-within:border-rascal-primary focus-within:shadow-[0_0_0_3px_var(--color-rascal-accent-soft)]">
           <input ref={fileRef} type="file" multiple data-testid="file-input" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
-          <button
-            onClick={() => fileRef.current?.click()}
-            title="Attach files or images (staged until you press Send - E2EE, up to 25 MB)"
-            aria-label="Attach files"
-            className="shrink-0 rounded-xl border border-rascal-line bg-rascal-panel px-3 py-2 text-rascal-dim transition-colors duration-150 ease-smooth hover:bg-white/5 hover:text-rascal-text"
-          >
-            <Paperclip size={18} />
-          </button>
-          <VoiceButton chatKey={chatKey} />
-          <button
-            onClick={() => setGifOpen(true)}
-            title="Send a GIF via Tenor (needs API key in Settings)"
-            className="shrink-0 rounded-xl border border-rascal-line bg-rascal-panel px-3 py-2 text-sm text-rascal-dim transition-colors duration-150 ease-smooth hover:bg-white/5 hover:text-rascal-text"
-          >
-            GIF
-          </button>
           <textarea
             ref={textRef}
             data-testid="composer"
@@ -945,26 +1003,43 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
             }}
             rows={1}
             placeholder={pending.length > 0 ? 'Add a message (optional) - Enter sends everything' : placeholder}
-            className="max-h-32 flex-1 resize-none overflow-y-auto rounded-xl border border-rascal-line bg-rascal-panel px-3 py-2 text-sm outline-none transition-colors duration-150 ease-smooth focus:border-rascal-accent"
+            aria-label="Message"
+            className="max-h-[120px] w-full resize-none overflow-y-auto bg-transparent py-1.5 text-sm font-normal leading-[1.5] text-rascal-text outline-none placeholder:text-rascal-muted"
           />
-          <button
-            onClick={() => void send()}
-            disabled={!draft.trim() && pending.length === 0}
-            title="Send"
-            aria-label="Send"
-            className="shrink-0 rounded-xl bg-rascal-accent px-3.5 py-2 text-white shadow-panel transition-colors duration-150 ease-smooth enabled:hover:brightness-110 disabled:opacity-40"
-          >
-            <SendHorizontal size={18} />
-          </button>
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              onClick={() => fileRef.current?.click()}
+              title="Attach files or images (staged until you press Send - E2EE, up to 100 MB)"
+              aria-label="Attach files"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+            >
+              <Paperclip size={16} strokeWidth={1.75} />
+            </button>
+            <VoiceButton chatKey={chatKey} />
+            <button
+              onClick={() => setGifOpen(true)}
+              title="Send a GIF via Tenor (needs API key in Settings)"
+              aria-label="Send a GIF"
+              className="grid h-11 shrink-0 place-items-center rounded-md px-3 text-[11px] font-semibold text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
+            >
+              GIF
+            </button>
+            <button
+              onClick={() => void send()}
+              disabled={!draft.trim() && pending.length === 0}
+              title="Send"
+              aria-label="Send"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-rascal-accent text-white transition-[background-color,color,transform] duration-150 enabled:hover:bg-rascal-primary enabled:hover:text-rascal-text enabled:active:scale-[0.94] disabled:opacity-40"
+            >
+              <Send size={16} strokeWidth={2.5} />
+            </button>
+          </div>
         </div>
-        {fileErr && <div className="mt-1 px-1 text-[11px] text-red-300">{fileErr}</div>}
-        <div className="mt-1 px-1 text-[10px] text-rascal-dim">
-          Enter sends · Shift+Enter adds a line · drop a file to attach
-        </div>
+        {fileErr && <div className="mt-1 px-1 text-[11px] text-rascal-red">{fileErr}</div>}
       </div>
+      {profileUid && <ProfileModal userId={profileUid} onClose={() => setProfileUid(null)} />}
       {gifOpen && <GifPicker chatKey={chatKey} onClose={() => setGifOpen(false)} />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
-      {profileUid && <ProfileModal userId={profileUid} onClose={() => setProfileUid(null)} />}
       {infoOpen && isGroup && (
         <ManagedGroupInfo groupId={chatKey.slice(2)} myId={myId} onClose={() => setInfoOpen(false)} />
       )}

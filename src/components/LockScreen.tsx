@@ -51,7 +51,7 @@ export function LockScreen({
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-rascal-bg">
       <div className="flex w-full max-w-[300px] flex-col items-center gap-4 px-4">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-rascal-panel shadow-panel">
-          <Lock size={26} className="text-rascal-accent" />
+          <Lock size={26} className="text-rascal-accent-text" />
         </div>
         <div className="text-center">
           <p className="text-lg font-semibold">Rascals is locked</p>
@@ -67,13 +67,13 @@ export function LockScreen({
           onKeyDown={(e) => e.key === 'Enter' && void submit()}
           aria-label="App PIN"
           placeholder="••••"
-          className="w-full rounded-lg border border-rascal-line bg-rascal-panel px-3 py-2 text-center font-mono text-lg tracking-[0.4em] outline-none focus:border-rascal-accent disabled:opacity-50"
+          className="w-full rounded-md border border-rascal-line bg-rascal-panel px-3 py-2 text-center font-mono text-lg tracking-[0.4em] outline-none focus:border-rascal-primary disabled:opacity-50"
         />
         {error && <p className="text-xs text-rascal-red">{error}</p>}
         <button
           onClick={() => void submit()}
           disabled={cooldown > 0 || busy || pin.length === 0}
-          className="w-full rounded-lg bg-rascal-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="w-full rounded-md bg-rascal-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
         >
           {busy ? 'Checking…' : cooldown > 0 ? `Locked (${cooldown}s)` : 'Unlock'}
         </button>

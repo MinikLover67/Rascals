@@ -2,18 +2,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
   Bell,
-  Check,
   Globe,
   Image as ImageIcon,
+  MessageSquare,
   Mic,
-  Moon,
-  Palette,
   Play,
   Power,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
-  Sun,
   Upload,
   User,
   Volume2,
@@ -22,27 +19,15 @@ import {
 } from 'lucide-react'
 import { exportIdentity, importIdentity, renameIdentity } from '../lib/identity'
 import { exportBackup, importBackup } from '../lib/backup'
-import { bakeWallpaper } from '../lib/wallpaper'
 import { getVoice } from '../lib/session'
 import { checkForUpdates } from '../lib/updater'
 import { clearCustomSound, importCustomSound, playSound } from '../lib/sound'
 import { qrSvg as renderQrSvg } from '../lib/qr'
-import { supportsOsBlur } from '../lib/platform'
+import { toastSuccess } from '../lib/feedback'
 import { useApp, type SoundEvent } from '../store/app'
 import { hashPin, pinValid, randomSalt, verifyPin } from '../lib/applock'
-import ColorPicker from './ColorPicker'
-import DitherBackground, { type AsciiStyle } from './DitherBackground'
-
-/** Accent presets: null follows the active theme's default accent. */
-const ACCENT_PRESETS: { id: string; label: string; value: string | null }[] = [
-  { id: 'default', label: 'Theme default', value: null },
-  { id: 'violet', label: 'Violet', value: '#7c6cff' },
-  { id: 'ocean', label: 'Ocean', value: '#4cc4ff' },
-  { id: 'mint', label: 'Mint', value: '#3ddc84' },
-  { id: 'amber', label: 'Amber', value: '#ffb224' },
-  { id: 'rose', label: 'Rose', value: '#ff5d5d' },
-  { id: 'pink', label: 'Pink', value: '#ff7ad9' },
-]
+import ConnectionDoctor from './ConnectionDoctor'
+import FeedbackModal from './FeedbackModal'
 
 interface DeviceOption {
   id: string
@@ -60,7 +45,6 @@ const SOUND_EVENTS: Array<{ id: SoundEvent; label: string }> = [
 
 type SectionId =
   | 'profile'
-  | 'appearance'
   | 'sounds'
   | 'notifications'
   | 'startup'
@@ -73,7 +57,6 @@ type SectionId =
 
 const SECTIONS: Array<{ id: SectionId; label: string; icon: LucideIcon }> = [
   { id: 'profile', label: 'Profile', icon: User },
-  { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'sounds', label: 'Sounds', icon: Volume2 },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'startup', label: 'Startup', icon: Power },
@@ -90,7 +73,7 @@ const SECTIONS: Array<{ id: SectionId; label: string; icon: LucideIcon }> = [
 const NAV_GROUPS: Array<{ heading: string; items: typeof SECTIONS }> = [
   {
     heading: 'My account',
-    items: SECTIONS.filter((s) => s.id === 'profile' || s.id === 'appearance'),
+    items: SECTIONS.filter((s) => s.id === 'profile'),
   },
   {
     heading: 'App',
@@ -130,11 +113,11 @@ function Switch({
       disabled={disabled}
       onClick={() => void onChange(!on)}
       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-40 ${
-        on ? 'bg-rascal-accent' : 'bg-white/10 hover:bg-white/15'
+        on ? 'bg-rascal-accent' : 'bg-rascal-el hover:bg-rascal-el'
       }`}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? 'left-[22px]' : 'left-0.5'}`}
+        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform duration-200 ${on ? 'translate-x-[22px]' : ''}`}
       />
     </button>
   )
@@ -143,7 +126,7 @@ function Switch({
 // One setting row: label + note on the left, control on the right.
 function Row({ label, note, control }: { label: string; note?: string; control: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-white/[0.03]">
+    <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-rascal-el">
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium">{label}</div>
         {note && <div className="mt-0.5 text-xs leading-relaxed text-rascal-dim">{note}</div>}
@@ -168,7 +151,7 @@ function Section({
   return (
     <div>
       <div className="flex items-center gap-2">
-        <Icon size={15} className="text-rascal-accent" />
+        <Icon size={15} className="text-rascal-accent-text" />
         <h3 className="text-sm font-semibold">{title}</h3>
       </div>
       {hint && <p className="mt-1 text-xs leading-relaxed text-rascal-dim">{hint}</p>}
@@ -271,7 +254,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
   }
 
   const sel =
-    'w-full rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-accent'
+    'w-full rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-primary'
 
   const activeSection = SECTIONS.find((s) => s.id === section)
 
@@ -293,7 +276,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
         <nav className="flex w-full shrink-0 gap-2 overflow-x-auto border-b border-rascal-line p-3 scroll-thin sm:w-60 sm:flex-col sm:overflow-y-auto sm:gap-0 sm:border-b-0 sm:border-r">
           {NAV_GROUPS.map(({ heading, items }) => (
             <div key={heading} className="contents sm:mb-3 sm:block">
-              <p className="hidden px-3 pb-1 pt-2 text-[10px] text-rascal-dim sm:block">
+              <p className="hidden px-3 pb-1 pt-2 text-[11px] text-rascal-dim sm:block">
                 {heading}
               </p>
               {items.map(({ id, label, icon: Icon }) => {
@@ -304,7 +287,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                     onClick={() => setSection(id)}
                     className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-sm transition-colors sm:w-full sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 sm:whitespace-normal ${
                       active
-                        ? 'bg-rascal-accent-soft font-semibold text-rascal-accent'
+                        ? 'bg-rascal-accent-soft font-semibold text-rascal-accent-text'
                         : 'text-rascal-dim hover:bg-rascal-side hover:text-rascal-text'
                     }`}
                   >
@@ -320,14 +303,14 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
           <div className="flex shrink-0 items-center gap-2 border-b border-rascal-line px-5 py-3">
             <h2 className="text-base font-semibold">Settings</h2>
             {activeSection && (
-              <span className="flex items-center gap-1.5 rounded-md bg-white/5 px-2 py-1 text-xs text-rascal-dim">
-                <activeSection.icon size={13} className="text-rascal-accent" />
+              <span className="flex items-center gap-1.5 rounded-md bg-rascal-el px-2 py-1 text-xs text-rascal-dim">
+                <activeSection.icon size={13} className="text-rascal-accent-text" />
                 {activeSection.label}
               </span>
             )}
             <span className="flex-1" />
             {appVersion && (
-              <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-rascal-dim">
+              <span className="rounded bg-rascal-el px-1.5 py-0.5 font-mono text-[11px] text-rascal-dim">
                 v{appVersion} beta
               </span>
             )}
@@ -335,7 +318,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
               onClick={onClose}
               title="Close"
               aria-label="Close settings"
-              className="rounded-md p-1.5 text-rascal-dim hover:bg-white/5 hover:text-rascal-text"
+              className="rounded-md p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
             >
               <X size={16} />
             </button>
@@ -348,126 +331,6 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
               </Section>
             )}
 
-            {section === 'appearance' && (
-              <Section icon={Palette} title="Appearance">
-                <div className="p-1.5">
-                  <p className="mb-2 px-1 text-xs font-semibold text-rascal-dim">Theme</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        {
-                          id: 'dark',
-                          label: 'Dark',
-                          hint: 'black rail · night',
-                          Icon: Moon,
-                          rail: '#1c1c1a',
-                          panel: '#242422',
-                          text: '#f2f0eb',
-                          accent: '#7c6cff',
-                        },
-                        {
-                          id: 'light',
-                          label: 'Light',
-                          hint: 'accent rail · day',
-                          Icon: Sun,
-                          rail: '#f0efe9',
-                          panel: '#ffffff',
-                          text: '#141413',
-                          accent: '#7a4ff0',
-                        },
-                      ] as const
-                    ).map((t) => {
-                      const active = settings.theme === t.id
-                      return (
-                        <button
-                          key={t.id}
-                          onClick={() => setSettings({ theme: t.id })}
-                          aria-pressed={active}
-                          className={`group flex flex-col gap-2 rounded-lg border p-2 text-left transition-colors ${
-                            active
-                              ? 'border-rascal-accent bg-rascal-accent/15'
-                              : 'border-rascal-line hover:border-rascal-dim'
-                          }`}
-                        >
-                          {/* mini live preview: rail + panel + sample text + accent dot */}
-                          <div
-                            className="flex h-12 overflow-hidden rounded-md border border-black/10"
-                            style={{ backgroundColor: t.panel }}
-                          >
-                            <div className="w-3 shrink-0" style={{ backgroundColor: t.rail }} />
-                            <div className="flex flex-1 flex-col justify-center gap-1 px-1.5">
-                              <div className="h-1.5 w-8 rounded-full" style={{ backgroundColor: t.text, opacity: 0.85 }} />
-                              <div className="flex items-center gap-1">
-                                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: t.accent }} />
-                                <span className="h-1.5 w-5 rounded-full" style={{ backgroundColor: t.text, opacity: 0.4 }} />
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <t.Icon
-                              size={14}
-                              className={active ? 'text-rascal-accent' : 'text-rascal-dim'}
-                            />
-                            <span className={`text-sm ${active ? 'font-semibold' : ''}`}>{t.label}</span>
-                            <span className="ml-auto text-[10px] font-normal text-rascal-dim">{t.hint}</span>
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  {/* Accent color: presets + custom picker, applied live via
-                      --color-rascal-accent on <html> (see App.tsx effect). */}
-                  <div className="mt-3 border-t border-rascal-line p-1.5 pt-3">
-                    <p className="mb-2 px-1 text-xs font-semibold text-rascal-dim">Accent color</p>
-                    <div className="flex flex-wrap items-center gap-2 px-1">
-                      {ACCENT_PRESETS.map((a) => {
-                        const active = (settings.accent ?? null) === a.value
-                        const themeDefault = settings.theme === 'light' ? '#7a4ff0' : '#7c6cff'
-                        return (
-                          <button
-                            key={a.id}
-                            onClick={() => setSettings({ accent: a.value })}
-                            aria-pressed={active}
-                            title={a.label}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-transform hover:scale-105 ${
-                              active ? 'border-rascal-text' : 'border-transparent'
-                            }`}
-                            style={{ backgroundColor: a.value ?? themeDefault }}
-                          >
-                            {active && <Check size={13} className="text-white drop-shadow" />}
-                          </button>
-                        )
-                      })}
-                      <ColorPicker
-                        value={settings.accent ?? (settings.theme === 'light' ? '#7a4ff0' : '#7c6cff')}
-                        onChange={(hex) => setSettings({ accent: hex })}
-                        label="Custom accent color"
-                        labeled
-                      />
-                      {settings.accent && (
-                        <button
-                          onClick={() => setSettings({ accent: null })}
-                          className="ml-1 text-xs text-rascal-dim transition-colors hover:text-rascal-text"
-                        >
-                          Reset to theme default
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* App-wide background: standard theme surfaces, frosted
-                      acrylic blur, your own image, or an ASCII animation. */}
-                  <div className="mt-3 border-t border-rascal-line p-1.5 pt-3">
-                    <p className="mb-2 px-1 text-xs font-semibold text-rascal-dim">
-                      App background
-                    </p>
-                    <BackgroundSettings />
-                  </div>
-                </div>
-              </Section>
-            )}
-
             {section === 'sounds' && (
               <Section icon={Volume2} title="Sounds" hint="Import your own wav/mp3/ogg clips (2 MB max) per event.">
                 <div className="flex gap-2 p-1.5">
@@ -475,7 +338,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                     <button
                       key={p}
                       onClick={() => setSettings({ soundPack: p })}
-                      className={`flex-1 rounded-lg border px-3 py-1.5 text-sm capitalize ${
+                      className={`flex-1 rounded-md border px-3 py-1.5 text-sm capitalize ${
                         settings.soundPack === p
                           ? 'border-rascal-accent bg-rascal-accent/15 font-semibold'
                           : 'border-rascal-line hover:border-rascal-dim'
@@ -490,16 +353,16 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   {SOUND_EVENTS.map((ev) => {
                     const custom = settings.customSounds[ev.id]
                     return (
-                      <div key={ev.id} className="flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-white/5">
+                      <div key={ev.id} className="flex items-center gap-1 rounded-md px-2 py-1 hover:bg-rascal-el">
                         <span className="flex-1 text-xs">
                           {ev.label}
-                          {custom && <span className="ml-2 text-[10px] text-rascal-accent">custom</span>}
+                          {custom && <span className="ml-2 text-[11px] text-rascal-accent-text">custom</span>}
                         </span>
                         <button
                           onClick={() => playSound(ev.id)}
                           title="Preview"
                           aria-label={`Preview ${ev.label}`}
-                          className="rounded p-1.5 text-rascal-dim hover:bg-white/10 hover:text-rascal-text"
+                          className="rounded p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
                         >
                           <Play size={13} />
                         </button>
@@ -511,7 +374,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                           disabled={soundBusy}
                           title="Import your own sound (wav/mp3/ogg, 2 MB max)"
                           aria-label={`Import ${ev.label} sound`}
-                          className="rounded p-1.5 text-rascal-dim hover:bg-white/10 hover:text-rascal-text disabled:opacity-40"
+                          className="rounded p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text disabled:opacity-40"
                         >
                           <Upload size={13} />
                         </button>
@@ -520,7 +383,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                             onClick={() => void clearCustomSound(ev.id).then(() => flashSaved())}
                             title="Back to default"
                             aria-label={`Reset ${ev.label} sound`}
-                            className="rounded p-1.5 text-rascal-dim hover:bg-white/10 hover:text-rascal-text"
+                            className="rounded p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
                           >
                             <RotateCcw size={13} />
                           </button>
@@ -529,7 +392,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                     )
                   })}
                 </div>
-                {soundErr && <p className="mt-1 px-2 text-[11px] text-red-300">{soundErr}</p>}
+                {soundErr && <p className="mt-1 px-2 text-[11px] text-rascal-red">{soundErr}</p>}
               </Section>
             )}
 
@@ -616,24 +479,24 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                     value={turnUrl}
                     onChange={(e) => setTurnUrl(e.target.value)}
                     placeholder="turn:host:3478"
-                    className="w-full rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-accent"
+                    className="w-full rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-primary"
                   />
                   <div className="flex gap-2">
                     <input
                       value={turnUser}
                       onChange={(e) => setTurnUser(e.target.value)}
                       placeholder="username"
-                      className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-accent"
+                      className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-primary"
                     />
                     <input
                       value={turnPass}
                       onChange={(e) => setTurnPass(e.target.value)}
                       type="password"
                       placeholder="credential"
-                      className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-accent"
+                      className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-primary"
                     />
                   </div>
-                  <div className="rounded-xl px-1 py-1 hover:bg-white/[0.03]">
+                  <div className="rounded-xl px-1 py-1 hover:bg-rascal-el">
                     <Row
                       label="Built-in TURN relay"
                       note="Fallback TURN for strict NAT/firewalls, and what makes Hide-my-IP work with zero setup. It's a free public service (metered.ca Open Relay) - media stays end-to-end encrypted, but a third party could see connection metadata. Turn off if you want no third parties at all."
@@ -647,7 +510,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                       }
                     />
                   </div>
-                  <div className="rounded-xl px-1 py-1 hover:bg-white/[0.03]">
+                  <div className="rounded-xl px-1 py-1 hover:bg-rascal-el">
                     <Row
                       label="Hide my IP from peers"
                       note="Relay everything through TURN. Without this, anyone you connect to can see your IP address - normal for calls and P2P apps, but good to know. Works with your own TURN above or the built-in relay."
@@ -665,7 +528,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   </div>
                   <button
                     onClick={saveVoice}
-                    className="w-full rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/15"
+                    className="w-full rounded-md bg-rascal-el px-3 py-1.5 text-sm font-semibold hover:bg-rascal-el"
                   >
                     {saved ? 'Saved' : 'Save voice settings'}
                   </button>
@@ -682,7 +545,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                 <div className="space-y-2 p-1.5">
                   {settings.lockEnabled && settings.lockHash && settings.lockSalt ? (
                     <>
-                      <div className="rounded-xl px-1 py-1 hover:bg-white/[0.03]">
+                      <div className="rounded-xl px-1 py-1 hover:bg-rascal-el">
                         <Row
                           label="App lock is on"
                           note="A PIN is required every time Rascals starts."
@@ -709,7 +572,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                           value={pin}
                           onChange={(e) => setPin(e.target.value)}
                           placeholder="New PIN (4-16 chars)"
-                          className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-accent"
+                          className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-primary"
                           aria-label="New PIN"
                         />
                         <button
@@ -738,7 +601,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                               setLockMsg('PIN changed.')
                             })()
                           }}
-                          className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15"
+                          className="rounded-md bg-rascal-el px-3 py-1.5 text-xs font-semibold hover:bg-rascal-el"
                         >
                           Change PIN
                         </button>
@@ -747,7 +610,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                           value={pin2}
                           onChange={(e) => setPin2(e.target.value)}
                           placeholder="Repeat"
-                          className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-accent"
+                          className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-primary"
                           aria-label="Repeat new PIN"
                         />
                         <button
@@ -766,7 +629,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                               setLockMsg('App lock removed.')
                             })()
                           }}
-                          className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15"
+                          className="rounded-md bg-rascal-el px-3 py-1.5 text-xs font-semibold hover:bg-rascal-el"
                         >
                           Remove PIN
                         </button>
@@ -810,7 +673,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                             setLockMsg('App lock is on — Rascals will ask for this PIN on start.')
                           })()
                         }}
-                        className="w-full rounded-lg bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white"
+                        className="w-full rounded-md bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white"
                       >
                         Enable app lock
                       </button>
@@ -837,14 +700,14 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                     value={keyInput}
                     onChange={(e) => setKeyInput(e.target.value)}
                     placeholder="Paste key or leave empty to disable GIFs"
-                    className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-accent"
+                    className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 font-mono text-xs outline-none focus:border-rascal-primary"
                   />
                   <button
                     onClick={() => {
                       setTenorKey(keyInput.trim())
                       flashSaved()
                     }}
-                    className="rounded-lg bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white"
+                    className="rounded-md bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white"
                   >
                     {saved ? 'Saved' : 'Save'}
                   </button>
@@ -860,7 +723,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   </p>
                   <button
                     onClick={() => void checkUpdates()}
-                    className="mt-2 w-full rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/15"
+                    className="mt-2 w-full rounded-md bg-rascal-el px-3 py-1.5 text-sm font-semibold hover:bg-rascal-el"
                   >
                     Check for updates
                   </button>
@@ -891,240 +754,6 @@ type Diag = ReturnType<typeof import('../lib/session').diagnostics>
 // fall back to CSS blobs. Panels stay readable in every mode (App.tsx
 // applies the glass classes; the canvas modes render in AppBackground).
 
-const BG_MODES: Array<{
-  id: 'standard' | 'acrylic' | 'image' | 'ascii'
-  label: string
-  hint: string
-}> = [
-  { id: 'standard', label: 'Standard', hint: 'normal' },
-  { id: 'acrylic', label: 'Acrylic', hint: supportsOsBlur() ? 'see-through' : 'soft colors' },
-  { id: 'image', label: 'Image', hint: 'your picture' },
-  { id: 'ascii', label: 'ASCII', hint: 'moving letters' },
-]
-
-/** Downscale an image file to a JPEG data URL that fits localStorage. */
-async function fileToDataUrl(file: File): Promise<string> {
-  const bmp = await createImageBitmap(file)
-  const max = 1280
-  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height))
-  const w = Math.max(1, Math.round(bmp.width * scale))
-  const h = Math.max(1, Math.round(bmp.height * scale))
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  canvas.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
-  bmp.close()
-  return canvas.toDataURL('image/jpeg', 0.75)
-}
-
-/** Live look at how the chosen background composes — updates as you tweak,
- *  so nobody has to close the modal just to check if a wallpaper "looks good". */
-function BackgroundPreview() {
-  const settings = useApp((s) => s.settings)
-  const { bgMode, bgImage, bgBlur, bgAscii } = settings
-  const [baked, setBaked] = useState<string | null>(null)
-  useEffect(() => {
-    if (!bgImage) return
-    let cancelled = false
-    bakeWallpaper(bgImage, bgBlur)
-      .then((url) => !cancelled && setBaked(url))
-      .catch(() => !cancelled && setBaked(bgImage))
-    return () => {
-      cancelled = true
-    }
-  }, [bgImage, bgBlur])
-  const showImage = !!bgImage && !!baked && (bgMode === 'image' || bgMode === 'ascii')
-  if (bgMode === 'standard') return null
-  return (
-    <div
-      data-testid="bg-preview"
-      aria-label="Live background preview"
-      className="relative mb-3 h-40 overflow-hidden rounded-xl border border-rascal-line"
-    >
-      {showImage && (
-        <div
-          className="absolute inset-[-16px] bg-cover bg-center"
-          style={{ backgroundImage: `url("${baked}")` }}
-        />
-      )}
-      {bgMode === 'acrylic' && (
-        <div
-          className="absolute inset-[-24px]"
-          style={{
-            background:
-              'radial-gradient(16rem 16rem at 18% 12%, rgb(124 108 255 / 0.35), transparent 60%),' +
-              'radial-gradient(14rem 14rem at 82% 24%, rgb(76 196 255 / 0.28), transparent 62%),' +
-              'radial-gradient(18rem 18rem at 62% 88%, rgb(167 139 250 / 0.3), transparent 58%),' +
-              'radial-gradient(12rem 12rem at 10% 82%, rgb(255 122 217 / 0.22), transparent 60%)',
-            filter: `blur(${Math.max(10, bgBlur) / 2}px) saturate(1.15)`,
-          }}
-        />
-      )}
-      {bgMode === 'ascii' && <DitherBackground variant={bgAscii as AsciiStyle} />}
-      {bgMode === 'ascii' && bgImage && <div className="absolute inset-0 bg-rascal-bg/35" />}
-      <div className="absolute inset-0 bg-rascal-bg/45" />
-      {/* Mini app mock: rail + chat panel, translucent like the glass mode. */}
-      <div className="absolute inset-x-4 bottom-3 top-8 flex gap-2">
-        <div className="w-10 rounded-lg bg-rascal-rail/85 p-1.5">
-          <div className="mx-auto h-5 w-5 rounded-full bg-white/25" />
-          <div className="mt-1.5 h-1.5 rounded bg-white/15" />
-          <div className="mt-1 h-1.5 rounded bg-white/15" />
-        </div>
-        <div className="min-w-0 flex-1 rounded-lg bg-rascal-panel/85 p-2.5">
-          <div className="h-2 w-1/3 rounded bg-rascal-accent/70" />
-          <div className="mt-2 h-2 w-2/3 rounded bg-white/20" />
-          <div className="mt-1.5 h-2 w-1/2 rounded bg-white/15" />
-          <div className="mt-1.5 h-2 w-3/5 rounded bg-white/15" />
-        </div>
-      </div>
-      <span className="absolute left-3 top-2 text-[10px] text-rascal-dim">
-        Live preview
-      </span>
-    </div>
-  )
-}
-
-function BackgroundSettings() {
-  const settings = useApp((s) => s.settings)
-  const setSettings = useApp((s) => s.setSettings)
-  const [err, setErr] = useState<string | null>(null)
-  const imgRef = useRef<HTMLInputElement>(null)
-
-  async function onImage(files: FileList | null) {
-    setErr(null)
-    if (!files || files.length === 0) return
-    try {
-      const data = await fileToDataUrl(files[0])
-      setSettings({ bgImage: data, bgMode: 'image' })
-    } catch {
-      setErr('Could not read that image — try a png/jpg.')
-    } finally {
-      if (imgRef.current) imgRef.current.value = ''
-    }
-  }
-
-  return (
-    <div className="p-1.5">
-      <BackgroundPreview />
-      <div className="grid grid-cols-2 gap-2">
-        {BG_MODES.map((m) => {
-          const active = settings.bgMode === m.id
-          return (
-            <button
-              key={m.id}
-              onClick={() => setSettings({ bgMode: m.id })}
-              aria-pressed={active}
-              data-testid={`bg-mode-${m.id}`}
-              className={`rounded-lg border p-2 text-left transition-colors ${
-                active
-                  ? 'border-rascal-accent bg-rascal-accent/10'
-                  : 'border-rascal-line hover:border-rascal-dim'
-              }`}
-            >
-              <div className={`text-sm ${active ? 'font-semibold' : ''}`}>{m.label}</div>
-              <div className="text-[11px] text-rascal-dim">{m.hint}</div>
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Only image mode exposes a blur slider: acrylic is blurred by
-          Windows itself, at a strength the user can't (and needn't) tune. */}
-      {settings.bgMode === 'image' && (
-        <div className="mt-3 px-1">
-          <label className="block text-xs text-rascal-dim">
-            Blur — {settings.bgBlur}px
-          </label>
-          <input
-            type="range"
-            min={0}
-            max={24}
-            step={1}
-            value={settings.bgBlur}
-            onChange={(e) => setSettings({ bgBlur: Number(e.target.value) })}
-            aria-label="Background blur strength"
-            className="mt-1 w-full accent-rascal-accent"
-          />
-        </div>
-      )}
-
-      {settings.bgMode === 'image' && (
-        <div className="mt-2 px-1">
-          <input
-            ref={imgRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => void onImage(e.target.files)}
-          />
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => imgRef.current?.click()}
-              className="rounded-lg bg-rascal-accent px-3 py-1.5 text-xs font-semibold"
-            >
-              {settings.bgImage ? 'Change image' : 'Choose image'}
-            </button>
-            {settings.bgImage && (
-              <>
-                <span
-                  className="h-8 w-14 shrink-0 rounded-md border border-rascal-line bg-cover bg-center"
-                  style={{ backgroundImage: `url("${settings.bgImage}")` }}
-                  aria-hidden="true"
-                />
-                <button
-                  onClick={() => setSettings({ bgImage: null, bgMode: 'standard' })}
-                  className="text-xs text-rascal-dim transition-colors hover:text-rascal-text"
-                >
-                  Remove
-                </button>
-              </>
-            )}
-          </div>
-          {err && <p className="mt-1 text-[11px] text-red-300">{err}</p>}
-          <p className="mt-1 text-[11px] text-rascal-dim">
-            Kept on this device only — downscaled and stored locally, never synced.
-          </p>
-        </div>
-      )}
-
-      {settings.bgMode === 'ascii' && (
-        <div className="mt-3 px-1">
-          <label className="block text-xs text-rascal-dim">ASCII animation</label>
-          <div className="mt-1 grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'drift', label: 'Drift' },
-                { id: 'stars', label: 'Stars' },
-                { id: 'rain', label: 'Rain' },
-              ] as const
-            ).map((a) => (
-              <button
-                key={a.id}
-                onClick={() => setSettings({ bgAscii: a.id })}
-                aria-pressed={settings.bgAscii === a.id}
-                className={`rounded-lg border px-2 py-1.5 text-xs ${
-                  settings.bgAscii === a.id
-                    ? 'border-rascal-accent bg-rascal-accent/10 font-semibold'
-                    : 'border-rascal-line hover:border-rascal-dim'
-                }`}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ── Phone pairing ─────────────────────────────────────────────────────────
-// The webapp (Tailscale / LAN / any static host) shows a QR of its own URL.
-// Scan it with the phone camera, the same app opens in the mobile browser.
-// "Pair my phone" upgrades the QR to a one-time pairing link: the phone
-// receives the whole account (identity, friends, servers, chats) streamed
-// directly from this device — no backup file juggling, nothing on servers.
-
 function PhonePairCard() {
   const [qrSvg, setQrSvg] = useState<string | null>(null)
   const [url, setUrl] = useState('')
@@ -1153,9 +782,16 @@ function PhonePairCard() {
 
   useEffect(() => () => stopSenderRef.current?.(), [])
 
-  async function armDirectLine() {
+  async function armDirectLine(urlOverride?: string) {
     const key = linkKeyRef.current
-    if (!key || !isDesktopApp || !appUrl) return
+    // Callers pass the URL explicitly: right after starting the server the
+    // appUrl state has not updated yet, and arming silently skipped meant
+    // the phone polled /pair/status forever with armed:false.
+    const url = urlOverride ?? appUrl
+    if (!key || !isDesktopApp || !url) {
+      addLog('direct line not armed — pairing code or server URL missing')
+      return
+    }
     try {
       const payload = await exportBackup()
       if (!payload) throw new Error('could not serialize your data')
@@ -1186,7 +822,7 @@ function PhonePairCard() {
       setPairing(true)
       setStatus(null)
     }
-    await armDirectLine()
+    await armDirectLine(base || undefined)
   }
 
   useEffect(() => {
@@ -1269,14 +905,14 @@ function PhonePairCard() {
       setStatus(s)
       if (s.phase === 'done' || s.phase === 'error') setPairing(false)
     })
-    await armDirectLine()
+    await armDirectLine(appUrl || undefined)
   }
 
   const pairUi = (
     <>
       <div className="mt-2 flex items-start gap-3">
             <div
-              className="h-[120px] w-[120px] shrink-0 rounded-lg bg-rascal-bg p-2 [&>svg]:h-full [&>svg]:w-full"
+              className="h-[120px] w-[120px] shrink-0 rounded-md bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
               // QR generated locally from the one-time pairing link — no
               // network call, and it never changes while this card lives.
               dangerouslySetInnerHTML={{ __html: qrSvg ?? '' }}
@@ -1305,14 +941,14 @@ function PhonePairCard() {
                   </p>
                 )}
                 {status?.phase === 'sending' && (
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-rascal-el">
                     <div
                       className="h-full rounded-full bg-rascal-accent transition-colors duration-200"
                       style={{ width: `${Math.round((status.progress ?? 0) * 100)}%` }}
                     />
                   </div>
                 )}
-                <p className="mt-2 truncate font-mono text-[10px] text-rascal-dim">{url}</p>
+                <p className="mt-2 truncate font-mono text-[11px] text-rascal-dim">{url}</p>
               </div>
             ) : (
               <div className="min-w-0 flex-1">
@@ -1341,7 +977,7 @@ function PhonePairCard() {
                 <button
                   data-testid="pair-phone-button"
                   onClick={() => void startPairing()}
-                  className="mt-2 rounded-lg bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white shadow-panel transition-colors duration-150 ease-smooth hover:brightness-110"
+                  className="mt-2 rounded-md bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white shadow-panel transition-colors duration-150 ease-smooth hover:brightness-110"
                 >
                   {status?.phase === 'error' ? 'Pair again — same QR' : 'Pair my phone'}
                 </button>
@@ -1349,13 +985,13 @@ function PhonePairCard() {
             )}
           </div>
           {!pairing && url && (
-            <p className="mt-2 truncate font-mono text-[10px] text-rascal-dim">{url}</p>
+            <p className="mt-2 truncate font-mono text-[11px] text-rascal-dim">{url}</p>
           )}
   </>
   )
 
   return (
-    <div data-testid="phone-pair" className="rounded-lg border border-rascal-line p-3">
+    <div data-testid="phone-pair" className="rounded-md border border-rascal-line p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">Open on your phone</p>
         {isDesktopApp && (
@@ -1363,9 +999,9 @@ function PhonePairCard() {
             data-testid="phone-server-toggle"
             onClick={() => void togglePhoneServer()}
             disabled={phoneBusy}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ease-smooth disabled:opacity-50 ${
+            className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ease-smooth disabled:opacity-50 ${
               phoneUrl
-                ? 'bg-white/5 text-rascal-text hover:bg-white/10'
+                ? 'bg-rascal-el text-rascal-text hover:bg-rascal-el'
                 : 'bg-rascal-accent text-white shadow-panel hover:brightness-110'
             }`}
           >
@@ -1377,8 +1013,8 @@ function PhonePairCard() {
         <>
           <p className="mt-1 text-[11px] text-rascal-dim">
             {phoneUrl
-              ? 'Serving the web app from this PC — over your tailnet (100.x…) or LAN. The QR below is the pairing code; scanning it arms the transfer and the phone chooses which account to use.'
-              : 'Runs a tiny built-in web server on this PC and points the QR at it over Tailscale/LAN — no manual hosting, no tools. The phone must be on the same tailnet or Wi-Fi.'}
+              ? 'Serving the web app from this PC — over your tailnet (100.x…) or LAN. One responsive app: phones get the mobile layout, desktops the desktop layout. Scan the QR, then choose “this computer’s account” to pair the same account.'
+              : 'Runs a tiny built-in web server on this PC and points the QR at it over Tailscale/LAN — one responsive web app (mobile layout on phones, desktop on desktops), no manual hosting. The phone must be on the same tailnet or Wi-Fi.'}
           </p>
           {phoneErr && (
             <p data-testid="phone-server-error" className="mt-1 text-[11px] text-rascal-amber">
@@ -1389,7 +1025,7 @@ function PhonePairCard() {
           {logs.length > 0 && (
             <div
               data-testid="pair-log"
-              className="mt-2 rounded-lg bg-black/30 p-2 font-mono text-[10px] leading-relaxed text-rascal-dim"
+              className="mt-2 rounded-md bg-black/30 p-2 font-mono text-[11px] leading-relaxed text-rascal-dim"
             >
               {logs.map((line, i) => (
                 <div key={i} className="truncate">{line}</div>
@@ -1405,6 +1041,8 @@ function PhonePairCard() {
 }
 
 function ConnectionSection() {
+  const hideConnectionInfo = useApp((s) => s.settings.hideConnectionInfo)
+  const setSettings = useApp((s) => s.setSettings)
   const [diag, setDiag] = useState<Diag>(null)
   const [copied, setCopied] = useState(false)
   const [reconnectMsg, setReconnectMsg] = useState<string | null>(null)
@@ -1466,11 +1104,23 @@ function ConnectionSection() {
       }
     >
       <div className="space-y-2 p-1.5">
+        <Row
+          label="Hide connection help"
+          note="Hide Connection doctor and hints like relay/firewall problems."
+          control={
+            <Switch
+              on={hideConnectionInfo}
+              onChange={(on) => setSettings({ hideConnectionInfo: on })}
+              label="Hide connection help"
+            />
+          }
+        />
+        {!hideConnectionInfo && <ConnectionDoctor />}
         <PhonePairCard />
         {diag && diag.relays.length > 0 && (
-          <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-lg border border-rascal-line p-2 scroll-thin">
+          <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-md border border-rascal-line p-2 scroll-thin">
             {diag.relays.map((r) => (
-              <div key={r.url} className="flex items-center gap-2 font-mono text-[10px]">
+              <div key={r.url} className="flex items-center gap-2 font-mono text-[11px]">
                 <span
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                     r.state === 'connected' ? 'bg-rascal-green' : r.state === 'connecting' ? 'bg-rascal-amber' : 'bg-rascal-red'
@@ -1490,7 +1140,7 @@ function ConnectionSection() {
         <div className="flex gap-2">
           <button
             onClick={refresh}
-            className="flex-1 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/15"
+            className="flex-1 rounded-md bg-rascal-el px-3 py-1.5 text-sm font-semibold hover:bg-rascal-el"
           >
             Refresh
           </button>
@@ -1498,14 +1148,14 @@ function ConnectionSection() {
             onClick={() => void reconnect()}
             disabled={reconnecting}
             title="Rejoin lobby + all chat rooms and re-announce (fixes stuck invites/presence without restarting)"
-            className="flex-1 rounded-lg bg-rascal-accent/20 px-3 py-1.5 text-sm font-semibold text-rascal-accent hover:bg-rascal-accent/30 disabled:opacity-40"
+            className="flex-1 rounded-md bg-rascal-accent/20 px-3 py-1.5 text-sm font-semibold text-rascal-accent-text hover:bg-rascal-accent/30 disabled:opacity-40"
           >
             {reconnecting ? 'Reconnecting…' : 'Reconnect'}
           </button>
           <button
             onClick={() => void copy()}
             disabled={!diag}
-            className="flex-1 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/15 disabled:opacity-40"
+            className="flex-1 rounded-md bg-rascal-el px-3 py-1.5 text-sm font-semibold hover:bg-rascal-el disabled:opacity-40"
           >
             {copied ? 'Copied' : 'Copy diagnostics'}
           </button>
@@ -1522,6 +1172,7 @@ function ProfileSection() {
   const [name, setName] = useState(identity?.name ?? '')
   const [msg, setMsg] = useState<string | null>(null)
   const [backup, setBackup] = useState<string | null>(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   if (!identity) return null
@@ -1587,6 +1238,7 @@ function ProfileSection() {
       a.click()
       URL.revokeObjectURL(url)
       setMsg('Full backup saved (identity, contacts, servers, chats, keys). Keep it private!')
+      toastSuccess('Backup downloaded', 'Keep the file private — it contains your secret key.')
     } catch {
       setMsg('Download failed — use "Back up identity" instead.')
     }
@@ -1605,17 +1257,24 @@ function ProfileSection() {
   return (
     <div className="space-y-2 p-1.5">
       <div>
-        <label className="block text-xs text-rascal-dim">Display name (change anytime)</label>
+        <label className="block text-xs text-rascal-dim" htmlFor="rascals-display-name-settings">
+          Display name (change anytime)
+        </label>
         <div className="mt-1 flex gap-2">
           <input
+            id="rascals-display-name-settings"
+            name="displayName"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void saveName()}
-            className="flex-1 rounded-lg border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-accent"
+            autoComplete="name"
+            spellCheck={false}
+            type="text"
+            className="flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-1.5 text-sm outline-none focus:border-rascal-primary"
           />
           <button
             onClick={() => void saveName()}
-            className="rounded-lg bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white"
+            className="rounded-md bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white"
           >
             Save
           </button>
@@ -1625,34 +1284,42 @@ function ProfileSection() {
         <button
           onClick={() => void showBackup()}
           title="Show your identity backup text (contains your secret key - keep it private)"
-          className="flex-1 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15"
+          className="flex-1 rounded-md bg-rascal-el px-3 py-1.5 text-xs font-semibold hover:bg-rascal-el"
         >
           Back up identity
         </button>
         <button
           onClick={() => void downloadFullBackup()}
           title="Download everything: identity, contacts, servers, chats, keys"
-          className="flex-1 rounded-lg bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+          className="flex-1 rounded-md bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
         >
           Full backup
         </button>
         <button
           onClick={() => fileRef.current?.click()}
           title="Restore from a backup file (identity or full)"
-          className="flex-1 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/15"
+          className="flex-1 rounded-md bg-rascal-el px-3 py-1.5 text-xs font-semibold hover:bg-rascal-el"
         >
           Restore backup
         </button>
         <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => void doImport(e.target.files)} />
       </div>
-      {backup && (
+      <button
+        onClick={() => setFeedbackOpen(true)}
+        className="mt-3 flex w-full items-center gap-2 rounded-lg border border-rascal-line px-3 py-2.5 text-left text-xs font-semibold text-rascal-text transition-colors hover:bg-rascal-el"
+      >
+        <MessageSquare size={14} strokeWidth={1.75} />
+        Send feedback
+        <span className="flex-1 text-right text-[11px] font-normal text-rascal-muted">Copy or download a report</span>
+      </button>
+      {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}      {backup && (
         <div>
           <textarea
             readOnly
             value={backup}
             rows={4}
             onFocus={(e) => e.target.select()}
-            className="w-full rounded-lg border border-rascal-line bg-rascal-bg p-2 font-mono text-[10px] outline-none"
+            className="w-full rounded-md border border-rascal-line bg-rascal-bg p-2 font-mono text-[11px] outline-none"
           />
           <button onClick={() => void copyBackup()} className="mt-1 text-xs text-rascal-dim underline underline-offset-2 hover:text-rascal-text">
             copy to clipboard

@@ -95,7 +95,7 @@ export default function ColorPicker({
         aria-label={label}
         aria-expanded={open}
         data-testid="color-picker-button"
-        className={`group relative flex items-center justify-center overflow-hidden rounded-xl border border-rascal-line transition-transform duration-150 ease-smooth hover:scale-105 ${
+        className={`group relative flex items-center justify-center overflow-hidden rounded-xl border border-rascal-line transition-transform duration-150 ease-smooth  ${
           labeled
             ? 'h-7 gap-1.5 px-2.5'
             : compact
@@ -154,7 +154,7 @@ export default function ColorPicker({
             onPointerMove={(e) => {
               if (e.buttons & 1) svPointer(e)
             }}
-            className="relative h-36 w-full cursor-crosshair touch-none rounded-lg border border-rascal-line"
+            className="relative h-36 w-full cursor-crosshair touch-none rounded-md border border-rascal-line"
             style={{
               background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
             }}
@@ -185,7 +185,7 @@ export default function ColorPicker({
           />
           <div className="mt-3 flex items-center gap-2">
             <span
-              className="h-8 w-8 shrink-0 rounded-lg border border-rascal-line"
+              className="h-8 w-8 shrink-0 rounded-md border border-rascal-line"
               style={{ backgroundColor: value }}
             />
             <input
@@ -199,12 +199,12 @@ export default function ColorPicker({
               }}
               spellCheck={false}
               aria-label="Hex color"
-              className="w-24 rounded-lg border border-rascal-line bg-rascal-bg px-2 py-1.5 font-mono text-xs outline-none focus:border-rascal-accent"
+              className="w-24 rounded-md border border-rascal-line bg-rascal-bg px-2 py-1.5 font-mono text-xs outline-none focus:border-rascal-primary"
             />
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="ml-auto rounded-lg p-1.5 text-rascal-dim hover:bg-white/5 hover:text-rascal-text"
+              className="ml-auto rounded-md p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
               aria-label="Close color picker"
             >
               <X size={14} />
@@ -221,7 +221,7 @@ export default function ColorPicker({
                 }}
                 title={hex}
                 aria-label={`Use ${hex}`}
-                className="h-5 w-5 rounded-md border transition-transform hover:scale-110"
+                className="h-5 w-5 rounded-md border transition-transform "
                 style={{
                   backgroundColor: hex,
                   borderColor: value.toLowerCase() === hex.toLowerCase() ? 'var(--color-rascal-text)' : 'rgb(255 255 255 / 0.15)',
@@ -246,7 +246,7 @@ export default function ColorPicker({
                   // user cancelled the eyedropper — keep the current color
                 }
               }}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-rascal-line py-1.5 text-xs font-semibold text-rascal-dim transition-colors hover:border-rascal-accent/60 hover:text-rascal-text"
+              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-md border border-rascal-line py-1.5 text-xs font-semibold text-rascal-dim transition-colors hover:border-rascal-accent/60 hover:text-rascal-text"
             >
               <Pipette size={13} />
               Pick from screen

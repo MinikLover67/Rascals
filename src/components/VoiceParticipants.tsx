@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ScreenShare } from 'lucide-react'
 import { getVoice } from '../lib/session'
 import { useApp } from '../store/app'
+import ProfileModal from './ProfileModal'
 
 function VideoTile({ stream, name, local }: { stream: MediaStream; name: string; local?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null)
@@ -30,6 +31,7 @@ export default function VoiceParticipants() {
   const [videos, setVideos] = useState<Array<{ peerId: string; name: string; stream: MediaStream }>>([])
   const [localScreen, setLocalScreen] = useState<MediaStream | null>(null)
   const [localCam, setLocalCam] = useState<MediaStream | null>(null)
+  const [profileUid, setProfileUid] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -56,20 +58,24 @@ export default function VoiceParticipants() {
     <div className="border-b border-rascal-line bg-rascal-panel/40 px-4 py-2">
       <div className="flex flex-wrap gap-1.5">
         {participants.map((p) => (
-          <span
+          <button
+            type="button"
             key={p.peerId}
-            title={`${p.name}${p.muted ? ' (muted)' : ''}${p.sharing ? ' (sharing screen)' : ''}`}
+            onClick={() => setProfileUid(p.peerId)}
+            aria-label={`View ${p.name} profile`}
+            title={`${p.name}${p.muted ? ' (muted)' : ''}${p.sharing ? ' (sharing screen)' : ''} — view profile`}
             className={`flex max-w-56 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] ${
               p.speaking ? 'border-rascal-green bg-rascal-green/10' : 'border-rascal-line bg-black/20'
             }`}
           >
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${p.muted ? 'bg-red-400' : 'bg-rascal-green'}`} />
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${p.muted ? 'bg-rascal-muted' : 'bg-rascal-green'}`} />
             <span className="truncate">{p.name}</span>
-            {p.sharing && <ScreenShare size={12} className="shrink-0 text-rascal-accent" />}
-            {p.muted && <span className="shrink-0 text-red-300">muted</span>}
-          </span>
+            {p.sharing && <ScreenShare size={12} className="shrink-0 text-rascal-accent-text" />}
+            {p.muted && <span className="shrink-0 text-rascal-muted">muted</span>}
+          </button>
         ))}
       </div>
+      {profileUid && <ProfileModal userId={profileUid} onClose={() => setProfileUid(null)} />}
       {(videos.length > 0 || localScreen || localCam) && (
         <div className="mt-2 grid grid-cols-2 gap-2">
           {localCam && <VideoTile stream={localCam} name="You (camera)" local />}

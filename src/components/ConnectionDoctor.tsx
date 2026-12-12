@@ -96,11 +96,11 @@ export default function ConnectionDoctor() {
   }, null)
 
   return (
-    <div className="mt-2 rounded-lg border border-rascal-line bg-rascal-bg">
+    <div className="mt-2 rounded-md border border-rascal-line bg-rascal-bg [&_svg]:stroke-white [&_svg]:text-white">
       <button
         onClick={() => setOpen((v) => !v)}
         data-testid="doctor-toggle"
-        className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs font-semibold text-rascal-dim hover:text-rascal-text"
+        className="flex w-full items-center gap-2 rounded-md bg-rascal-accent px-2 py-1.5 text-left text-xs font-semibold text-white hover:brightness-110"
         title="Diagnose why invites or friends aren't connecting"
       >
         <Activity className="h-3.5 w-3.5 shrink-0" />
@@ -135,7 +135,7 @@ export default function ConnectionDoctor() {
               <summary className="cursor-pointer select-none">
                 Raw transport state ({(transport.transport as { relays?: unknown[] })?.relays?.length ?? 0} relays tracked)
               </summary>
-              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-black/40 p-2 font-mono text-[10px] leading-relaxed">
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded bg-black/40 p-2 font-mono text-[11px] leading-relaxed">
                 {JSON.stringify(transport, null, 2)}
               </pre>
             </details>
@@ -146,27 +146,29 @@ export default function ConnectionDoctor() {
               onClick={repair}
               disabled={repairing}
               data-testid="doctor-repair"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rascal-accent px-2 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-rascal-accent px-2 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${repairing ? 'animate-spin' : ''}`} />
               {repairing ? 'Repairing…' : 'Repair connections'}
             </button>
             <button
               onClick={copyReport}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rascal-line px-2 py-1.5 text-xs font-semibold text-rascal-dim hover:border-rascal-accent hover:text-rascal-text"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-rascal-accent px-2 py-1.5 text-xs font-semibold text-white hover:brightness-110"
               title="Copy a diagnostics report you can paste to an AI assistant (see mcp/README.md)"
             >
               <ClipboardCopy className="h-3.5 w-3.5" />
-              {copied ? 'Copied!' : 'Copy report'}
+              {copied ? 'Copied' : 'Copy report'}
             </button>
           </div>
           {repairMsg && (
             <p className="flex items-start gap-1.5 text-[11px] text-rascal-dim">
-              <Wrench className="mt-0.5 h-3 w-3 shrink-0" />
+              <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md bg-rascal-accent">
+                <Wrench className="h-3 w-3" />
+              </span>
               {repairMsg}
             </p>
           )}
-          <p className="text-[10px] leading-relaxed text-rascal-dim">
+          <p className="text-[11px] leading-relaxed text-rascal-dim">
             "Copy report" pastes a diagnostics snapshot (no messages, no keys) — give it to
             an AI assistant with the Rascals debug MCP server for a full analysis.
           </p>

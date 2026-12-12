@@ -9,13 +9,13 @@ unsigned/notarized-only.
 
 ## 1. File sharing
 
-Core is DONE (E2EE 32 KB chunks, 25 MB cap, resume, thumbnails, IndexedDB cache, save-to-disk, proven peer-to-peer by `scripts/e2e-files.mjs`). Remaining polish:
+Core is DONE (E2EE 32 KB chunks, 100 MB cap, resume, thumbnails, IndexedDB cache, save-to-disk, proven peer-to-peer by `scripts/e2e-files.mjs`). Remaining polish:
 
 - [x] Drag-and-drop files anywhere on screen (whole-window drop zone, routed to the open chat)
   - Fixed: Tauri's native layer eats OS file drops before the webview — `dragDropEnabled: false` so HTML5 drops reach the app (desktop-only bug, browsers unaffected)
 - [ ] Paste images from clipboard to send
 - [ ] Better progress UI for large files (speed, ETA, cancel)
-- [ ] Raise or remove the 25 MB cap (chunking already supports it — mostly UI + testing)
+- [x] Raise the file cap from 25 MB to 100 MB (code, UI copy and docs now agree)
 - [ ] File previews for common types (PDF, text, video thumbnail)
 - [ ] Group/server file flow re-tested (per-file keys exist — needs a live multi-peer check)
 

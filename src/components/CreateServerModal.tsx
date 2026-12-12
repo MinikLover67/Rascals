@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { toastSuccess } from '../lib/feedback'
 import { getServerChat } from '../lib/session'
 import { useApp } from '../store/app'
 
@@ -22,6 +23,7 @@ export default function CreateServerModal({
       const api = getServerChat()
       if (!api) throw new Error('Chat not ready yet.')
       const id = await api.createServer(name.trim())
+      toastSuccess('Server created', name.trim())
       selectServer(id)
       onCreated(id)
     } catch (e) {
@@ -52,13 +54,13 @@ export default function CreateServerModal({
           onKeyDown={(e) => e.key === 'Enter' && void create()}
           placeholder="e.g. night owls"
           autoFocus
-          className="mt-3 w-full rounded-lg border border-rascal-line bg-rascal-bg px-3 py-2 text-sm outline-none focus:border-rascal-accent"
+          className="mt-3 w-full rounded-md border border-rascal-line bg-rascal-bg px-3 py-2 text-sm outline-none focus:border-rascal-primary"
         />
-        {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+        {error && <p className="mt-2 text-xs text-rascal-red">{error}</p>}
         <button
           onClick={() => void create()}
           disabled={busy || !name.trim()}
-          className="mt-3 w-full rounded-lg bg-rascal-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className="mt-3 w-full rounded-md bg-rascal-accent px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
         >
           {busy ? 'Creating…' : 'Create server'}
         </button>

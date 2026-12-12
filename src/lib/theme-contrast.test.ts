@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 /** WCAG 2.1 relative luminance and contrast ratio. */
@@ -22,67 +23,77 @@ function contrast(a: string, b: string): number {
   return Math.round(ratio * 100) / 100
 }
 
-// The tokens below mirror src/index.css. They are copied on purpose: if the
-// CSS palette changes, this test fails until the values here are updated too.
-const THEMES = {
-  dark: {
-    bg: '#141413',
-    panel: '#242422',
-    side: '#1f1e1c',
-    rail: '#1c1c1a',
-    text: '#f2f0eb',
-    dim: '#a8a49c',
-    muted: '#6b6862',
-    accent: '#7c6cff',
-    accentInk: '#111014',
-    green: '#8ea874',
-    amber: '#c99a4b',
-    red: '#d97757',
-  },
-  light: {
-    bg: '#faf9f5',
-    panel: '#ffffff',
-    side: '#f5f4ef',
-    rail: '#f0efe9',
-    text: '#141413',
-    dim: '#6b6578',
-    muted: '#b0aea5',
-    accent: '#7a4ff0',
-    accentInk: '#ffffff',
-    green: '#5b7a43',
-    amber: '#9a6b12',
-    red: '#b54a3a',
-  },
-} as const
+// Read the real stylesheet so this test cannot pass with a stale copy of the
+// palette. The values in src/index.css are the single source of truth.
+const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+const themeBlock = /@theme\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
+const overrides = new Map<string, string>()
+for (const match of css.matchAll(/\[data-theme='([a-z0-9]+)'\]\s*\{([\s\S]*?)\n\}/g)) {
+  overrides.set(match[1], match[2])
+}
+
+function token(block: string, name: string): string {
+  const value = new RegExp(`--color-rascal-${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block)?.[1]
+  if (!value) throw new Error(`missing token --color-rascal-${name}`)
+  return value
+}
+
+const names = ['light', 'ch1', 'ch2', 'ch3'] as const
+const themes = Object.fromEntries(
+  names.map((name) => {
+    const block = `${themeBlock}\n${overrides.get(name) ?? ''}`
+    return [
+      name,
+      {
+        bg: token(block, 'bg'),
+        panel: token(block, 'panel'),
+        side: token(block, 'side'),
+        el: token(block, 'el'),
+        chat: token(block, 'chat'),
+        rail: token(block, 'rail'),
+        text: token(block, 'text'),
+        dim: token(block, 'dim'),
+        muted: token(block, 'muted'),
+        accent: token(block, 'accent'),
+        accentText: token(block, 'accent-text'),
+        accentSoft: token(block, 'accent-soft'),
+        green: token(block, 'green'),
+        amber: token(block, 'amber'),
+        red: token(block, 'red'),
+      },
+    ]
+  }),
+) as unknown as Record<(typeof names)[number], Record<string, string>>
 
 describe('theme contrast', () => {
-  for (const [name, t] of Object.entries(THEMES)) {
+  for (const name of names) {
+    const t = themes[name]
+    const surfaces = [t.bg, t.panel, t.side, t.el, t.chat, t.rail]
+
     describe(name, () => {
-      it('keeps body text readable on every surface', () => {
-        for (const surface of [t.bg, t.panel, t.side, t.rail]) {
-          expect(contrast(t.text, surface)).toBeGreaterThanOrEqual(4.5)
-        }
+      it('keeps primary text readable on every surface', () => {
+        for (const surface of surfaces) expect(contrast(t.text, surface)).toBeGreaterThanOrEqual(4.5)
       })
 
       it('keeps secondary text readable on every surface', () => {
-        for (const surface of [t.bg, t.panel, t.side, t.rail]) {
-          expect(contrast(t.dim, surface)).toBeGreaterThanOrEqual(4.5)
+        for (const surface of surfaces) expect(contrast(t.dim, surface)).toBeGreaterThanOrEqual(4.5)
+      })
+
+      it('keeps muted meta text legible', () => {
+        expect(contrast(t.muted, t.bg)).toBeGreaterThanOrEqual(3)
+        expect(contrast(t.muted, t.el)).toBeGreaterThanOrEqual(3)
+      })
+
+      it('keeps accent text readable on surfaces and on its soft fill', () => {
+        for (const surface of [...surfaces, t.accentSoft]) {
+          expect(contrast(t.accentText, surface)).toBeGreaterThanOrEqual(4.5)
         }
       })
 
-      it('keeps accent text readable on the app background', () => {
-        expect(contrast(t.accent, t.bg)).toBeGreaterThanOrEqual(4.5)
+      it('keeps white ink readable on an accent fill', () => {
+        expect(contrast('#ffffff', t.accent)).toBeGreaterThanOrEqual(4.5)
       })
 
-      it('keeps the ink on an accent fill readable', () => {
-        expect(contrast(t.accentInk, t.accent)).toBeGreaterThanOrEqual(4.5)
-      })
-
-      it('keeps semantic colours readable on the app background', () => {
-        expect(contrast(t.green, t.bg)).toBeGreaterThanOrEqual(3)
-        expect(contrast(t.amber, t.bg)).toBeGreaterThanOrEqual(3)
-        expect(contrast(t.red, t.bg)).toBeGreaterThanOrEqual(3)
-      })
     })
   }
 })

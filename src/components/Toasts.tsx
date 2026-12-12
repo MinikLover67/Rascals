@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { useApp } from '../store/app'
 
 // In-app arrival toasts: bottom-right stack, always visible (OS
@@ -56,7 +57,7 @@ export default function Toasts() {
           onClick={() => open(t)}
           className="pointer-events-auto rounded-xl border border-rascal-line bg-rascal-panel p-3 text-left shadow-panel hover:border-rascal-accent"
         >
-          <div className="truncate text-xs font-semibold">{t.title}</div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold">{t.kind === 'success' ? <CheckCircle2 size={13} className="shrink-0 text-rascal-accent-text" aria-hidden="true" /> : t.kind === 'error' ? <AlertTriangle size={13} className="shrink-0 text-rascal-red" aria-hidden="true" /> : t.kind === 'info' ? <Info size={13} className="shrink-0 text-rascal-muted" aria-hidden="true" /> : null}<span className="min-w-0 truncate">{t.title}</span></div>
           <div className="mt-0.5 line-clamp-2 break-words text-xs text-rascal-dim">{t.body}</div>
         </button>
       ))}

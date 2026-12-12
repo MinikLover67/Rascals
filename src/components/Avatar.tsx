@@ -3,25 +3,36 @@ import { loadPeerBlob } from '../lib/profile'
 import { usePeerProfile } from './usePeerProfile'
 import StyledName from './StyledName'
 
-// Avatar image with an initial-letter fallback. Works for static and
-// animated (GIF) avatars. Pair with useStoredImage for IndexedDB ids.
+function initials(name: string): string {
+  const clean = name.trim().replace(/\s+/g, ' ')
+  if (!clean) return 'R'
+  const words = clean.split(' ').filter(Boolean)
+  if (words.length > 1) return `${words[0][0]}${words[1][0]}`.toUpperCase()
+  return [...clean.replace(/[^A-Za-z0-9]/g, '')].slice(0, 2).join('').toUpperCase() || clean.slice(0, 1).toUpperCase()
+}
+
+// Avatar fallback matching FRONTEND-RASCALS.html `.av`: surface-dim initials
+// for others, primary-dark initials for yourself.
 export default function Avatar({
   url,
   name,
   size = 40,
+  mine = false,
 }: {
   url?: string | null
   name: string
   size?: number
+  mine?: boolean
 }) {
-  const initial = (name.trim().slice(0, 1) || 'R').toUpperCase()
   return (
     <span
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-rascal-accent font-semibold text-white"
-      style={{ width: size, height: size, fontSize: Math.max(10, size * 0.42) }}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ${
+        mine ? 'bg-rascal-accent text-white' : 'bg-rascal-el text-rascal-dim'
+      }`}
+      style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.375)) }}
       aria-hidden="true"
     >
-      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : initial}
+      {url ? <img src={url} alt="" width={size} height={size} className="h-full w-full object-cover" /> : initials(name)}
     </span>
   )
 }

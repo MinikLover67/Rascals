@@ -15,7 +15,7 @@ test.describe('two-peer P2P', () => {
     const { ctxA, ctxB, pageA, pageB } = await connectPeers(browser)
 
     // Open the chat from B and send a real message to A.
-    await pageB.getByTestId('friend-row').first().click()
+    await pageB.getByTestId('friend-row').first().getByRole('button', { name: 'Message Alice' }).click()
     const composer = pageB.getByTestId('composer')
     await expect(composer).toBeVisible()
     await composer.fill('Hello from the E2E peer')

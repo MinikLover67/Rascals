@@ -65,7 +65,7 @@ export interface FileTransfer {
   friendId: string
 }
 
-export type ThemeName = 'dark' | 'light'
+export type ThemeName = 'light' | 'ch1' | 'ch2' | 'ch3'
 export type SoundPackName = 'default' | 'silent'
 export type BgMode = 'standard' | 'acrylic' | 'image' | 'ascii'
 export type BgAsciiStyle = 'drift' | 'stars' | 'rain'
@@ -92,8 +92,10 @@ export interface Settings {
   /** Per-event custom sound (IndexedDB file id). Empty = synth default. */
   customSounds: Partial<Record<SoundEvent, string>>
   notifications: boolean
+  /** Hide connection diagnostics and reachability hints from the sidebar + Friends view. */
+  hideConnectionInfo: boolean
   autostart: boolean
-  /** App-wide background look behind the panels (Appearance settings). */
+  /** App-wide background look behind the panels (persisted, backward compatible). */
   bgMode: BgMode
   /** Custom background image as a downscaled data URL (image mode only). */
   bgImage: string | null
@@ -189,6 +191,8 @@ export interface Toast {
   body: string
   /** chat to open on click (friend userId or g:groupId), if any */
   chatKey: string | null
+  /** Success/error/info affordance for action confirmations. */
+  kind?: 'success' | 'error' | 'info'
   /** internal: arrival ts for double-fire dedupe */
   at?: number
 }
@@ -372,11 +376,19 @@ export interface UserProfile {
 export const DEFAULT_PROFILE: UserProfile = {
   avatar: null,
   banner: null,
-  themePrimary: '#7c6cff',
-  themeAccent: '#a78bfa',
+  themePrimary: '#255a41',
+  themeAccent: '#80c776',
   nameStyle: 'default',
   bio: '',
   updatedAt: 0,
+}
+
+/** The shipped UI follows FRONTEND-RASCALS.html exactly: Light theme only,
+ *  default green accent, standard solid background. Appearance controls were
+ *  removed, so any persisted custom accent/theme/background value is ignored
+ *  (other settings/backups data are preserved). */
+function shapeStoredSettings(raw: Partial<Settings>): Partial<Settings> {
+  return { ...raw, theme: 'light', accent: null, bgMode: 'standard' }
 }
 
 export function shapeProfile(raw: unknown): UserProfile {
@@ -442,7 +454,7 @@ export const useApp = create<AppState>((set) => ({
     turnPass: '',
     hideIp: false,
     defaultTurn: true,
-    theme: 'dark' as const,
+    theme: 'light' as const,
     accent: null as string | null,
     lockEnabled: false,
     lockHash: null as string | null,
@@ -450,11 +462,12 @@ export const useApp = create<AppState>((set) => ({
     soundPack: 'default' as const,
     customSounds: {},
     notifications: true,
+    hideConnectionInfo: false,
     autostart: false,
     bgMode: 'standard' as const,
     bgBlur: 14,
     bgAscii: 'drift' as const,
-    ...load<Partial<Settings>>(SETTINGS_KEY, {}),
+    ...shapeStoredSettings(load<Partial<Settings>>(SETTINGS_KEY, {})),
     // Wallpaper: dedicated key, with a one-time migration from the old spot
     // inside the settings JSON (bgImage loaded above is legacy-only).
     bgImage: (() => {

@@ -6,11 +6,9 @@ import {
   type PeerProfile,
 } from '../lib/profile'
 import { shortUid } from '../lib/format'
-import { inkOnGradient } from '../lib/color'
 import { useApp } from '../store/app'
-import Avatar from './Avatar'
+import ProfileCard from './ProfileCard'
 import { useStoredImage } from './useStoredImage'
-import StyledName from './StyledName'
 
 // Profile card: banner, avatar, styled name, theme colors. Own profile comes
 // from the store; peers come from cache + live fetch on open/refresh.
@@ -160,70 +158,47 @@ export default function ProfileModal({
       ? ownProfile.banner.value
       : (peer?.bannerCss ?? null)
   const bio = self ? ownProfile.bio : (peer?.bio ?? '')
-  // Ink follows the card gradient so a white/pale accent stays readable.
-  const ink = inkOnGradient(primary, accent)
+  const bannerStyle: CSSProperties = bannerImg
+    ? { backgroundImage: `url(${bannerImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    : bannerGrad
+      ? { background: bannerGrad }
+      : {}
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={onClose}
     >
-      <div
-        className="w-full max-w-sm overflow-hidden rounded-2xl border border-rascal-line bg-rascal-panel shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div
-          className="h-32 w-full bg-rascal-rail"
-          style={
-            bannerImg
-              ? { backgroundImage: `url(${bannerImg})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-              : bannerGrad
-                ? { background: bannerGrad }
-                : undefined
-          }
-        />
-        <div
-          className="card-pop px-4 pb-4"
-          style={{
-            background: `linear-gradient(180deg, ${primary}, ${accent})`,
-            color: ink,
-          }}
-        >
-          {/* Half-over the banner boundary: -mt-11 = (80px avatar + 4px ring) / 2,
-              so the pfp sits exactly centered between top and lower part. */}
-          <div className="-mt-11 mb-2 flex items-end justify-between">
-            <span
-              className="rounded-full ring-4"
-              style={{ '--tw-ring-color': primary } as CSSProperties}
-            >
-              <Avatar url={avatarSrc} name={name} size={80} />
-            </span>
-            <button
-              onClick={onClose}
-              title="Close"
-              aria-label="Close profile"
-              className="rounded-md p-1.5 opacity-70 hover:bg-black/20 hover:opacity-100"
-            >
+      <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+        <ProfileCard
+          name={name}
+          styleId={styleId}
+          avatarUrl={avatarSrc}
+          mine={self}
+          bannerStyle={bannerStyle}
+          primary={primary}
+          accent={accent}
+          bio={bio}
+          headerAction={
+            <button onClick={onClose} title="Close" aria-label="Close profile" className="rounded-md p-1.5 opacity-70 hover:bg-black/20 hover:opacity-100">
               <X size={16} />
             </button>
-          </div>
-          <StyledName name={name} styleId={styleId} className="block truncate text-xl font-semibold" />
-          <div className="mt-0.5 truncate font-mono text-[11px] opacity-75" title={userId}>
-            {shortUid(userId)}
-          </div>
-          {bio.trim() !== '' && (
-            <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-snug opacity-95">
-              {bio}
-            </p>
-          )}
-          <div className="mt-3 flex items-center gap-2">
+          }
+          sub={
+            <div className="mt-0.5 truncate font-mono text-[11px] opacity-75" title={userId}>
+              {shortUid(userId)}
+            </div>
+          }
+          footer={
+            <>
+              <div className="mt-3 flex items-center gap-2">
             <span className="flex-1" />
             {!self && (
               <button
                 onClick={() => void refresh()}
                 disabled={fetching}
                 title="Fetch their latest look (they must be online)"
-                className="flex items-center gap-1.5 rounded-lg bg-black/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/35 disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-md bg-black/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/35 disabled:opacity-40"
               >
                 <RefreshCw size={13} className={fetching ? 'animate-spin' : ''} />
                 {fetching ? 'Fetching…' : peer ? 'Refresh' : 'Load profile'}
@@ -232,7 +207,7 @@ export default function ProfileModal({
             {self && onCustomize && (
               <button
                 onClick={onCustomize}
-                className="rounded-lg bg-black/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/35"
+                className="rounded-md bg-black/25 px-3 py-1.5 text-xs font-semibold hover:bg-black/35"
               >
                 Customize
               </button>
@@ -256,7 +231,9 @@ export default function ProfileModal({
           {!self && status === 'uptodate' && peer && (
             <p className="mt-2 text-[11px] opacity-80">Already up to date.</p>
           )}
-        </div>
+            </>
+          }
+        />
       </div>
     </div>
   )

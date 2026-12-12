@@ -113,7 +113,7 @@ harmless (id+revision dedupe), group sender chains ratchet per message
 
 ### S10 — File handling limits [OK]
 
-25 MB cap, 4096-chunk cap, 200-message history cap, reaction/pin caps,
+100 MB cap, 4096-chunk cap, 200-message history cap, reaction/pin caps,
 thumbnails downscaled in-browser. Object URLs are revoked on removal.
 
 ## Lab rig (reproducible)

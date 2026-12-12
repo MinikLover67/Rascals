@@ -91,7 +91,16 @@ if (!app.requestSingleInstanceLock()) {
       })
     })
 
-    if (app.isPackaged) wireUpdater()
+    // Local testing / air-gapped builds can opt out; no update feed is bundled.
+    if (app.isPackaged) {
+      if (process.env.RASCALS_DISABLE_UPDATER) {
+        // Keep the renderer's update checks quiet without contacting anything.
+        ipcMain.handle('updater:check', async () => ({ version: null, notes: '' }))
+        ipcMain.handle('updater:install', async () => 'ok')
+      } else {
+        wireUpdater()
+      }
+    }
 
     win = new BrowserWindow({
       width: 1280,
@@ -99,7 +108,7 @@ if (!app.requestSingleInstanceLock()) {
       minWidth: 940,
       minHeight: 600,
       title: 'Rascals',
-      backgroundColor: '#1a1d21',
+      backgroundColor: '#f2f4f2',
       // The custom in-app title bar drives Tauri window controls; without
       // them a frameless window would have no min/max/close at all.
       frame: true,

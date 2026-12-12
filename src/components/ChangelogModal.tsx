@@ -7,7 +7,7 @@ import { CHANGELOG, markChangelogSeen, shouldShowChangelog } from '../lib/change
 const TAG_STYLE: Record<string, { icon: LucideIcon; cls: string; label: string }> = {
   new: { icon: Sparkles, cls: 'text-rascal-green', label: 'New' },
   fix: { icon: Wrench, cls: 'text-rascal-amber', label: 'Fixed' },
-  improve: { icon: Zap, cls: 'text-rascal-accent', label: 'Improved' },
+  improve: { icon: Zap, cls: 'text-rascal-accent-text', label: 'Improved' },
 }
 
 export default function ChangelogModal({ appVersion }: { appVersion: string }) {
@@ -36,9 +36,9 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-rascal-line px-5 py-3">
-          <Sparkles size={16} className="text-rascal-accent" />
+          <Sparkles size={16} className="text-rascal-accent-text" />
           <h2 className="text-base font-semibold">What's new</h2>
-          <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-rascal-dim">
+          <span className="rounded bg-rascal-el px-1.5 py-0.5 font-mono text-[11px] text-rascal-dim">
             v{appVersion}
           </span>
           <span className="flex-1" />
@@ -46,7 +46,7 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
             onClick={close}
             title="Close"
             aria-label="Close changelog"
-            className="rounded-md p-1.5 text-rascal-dim hover:bg-white/5 hover:text-rascal-text"
+            className="rounded-md p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
           >
             <X size={16} />
           </button>
@@ -61,10 +61,10 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
               {entry.items.map((it) => {
                 const st = TAG_STYLE[it.tag]
                 return (
-                  <li key={it.text} className="flex items-start gap-2 rounded-lg px-1 py-1 text-sm">
+                  <li key={it.text} className="flex items-start gap-2 rounded-md px-1 py-1 text-sm">
                     <st.icon size={14} className={`mt-0.5 shrink-0 ${st.cls}`} />
                     <span className="flex-1 leading-relaxed">{it.text}</span>
-                    <span className={`mt-0.5 shrink-0 text-[10px] ${st.cls}`}>{st.label}</span>
+                    <span className={`mt-0.5 shrink-0 text-[11px] ${st.cls}`}>{st.label}</span>
                   </li>
                 )
               })}
@@ -87,7 +87,7 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
           <button
             onClick={close}
             data-testid="changelog-continue"
-            className="rounded-lg bg-rascal-accent px-4 py-1.5 text-sm font-semibold text-white"
+            className="rounded-md bg-rascal-accent px-4 py-1.5 text-sm font-semibold text-white"
           >
             Continue
           </button>

@@ -56,3 +56,6 @@ test-results/
 playwright-report/
 blob-report/
 local-build/
+.local-repair-backup/
+docs/LOCAL-REPAIR-REPORT.md
+local-app/

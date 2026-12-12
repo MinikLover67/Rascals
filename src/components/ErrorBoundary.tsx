@@ -33,7 +33,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             The interface failed to draw. Reload — your account is stored on
             this device and is untouched.
           </p>
-          <pre className="mt-3 max-h-32 overflow-auto rounded-lg bg-black/40 p-2 text-left text-[11px] text-rascal-amber">
+          <pre className="mt-3 max-h-32 overflow-auto rounded-md bg-black/40 p-2 text-left text-[11px] text-rascal-amber">
             {this.state.error.message || String(this.state.error)}
           </pre>
           <button
