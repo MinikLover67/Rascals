@@ -12,6 +12,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.7',
+    title: 'Friends stay visible even with a skewed clock',
+    items: [
+      { text: 'Presence beacons from a computer whose clock runs a few minutes off (common after dual-booting) are no longer discarded as stale — your friends show online correctly instead of being stuck offline.', tag: 'fix' },
+    ],
+  },
+  {
     version: '0.3.6',
     title: 'Messages reach everyone, whatever their network',
     items: [

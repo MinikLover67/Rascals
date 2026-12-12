@@ -333,8 +333,12 @@ export class NostrChannel {
     // Freshness gate: relays return the last STORED replaceable event per
     // sender on (re)subscribe — without this, a peer offline for hours would
     // replay their old beacon and light up as online. Live beacons arrive
-    // every ~30 s, so anything older than 2 min is a replay.
-    if (ageSec > 120 || ageSec < -600) return // stale replay / clock far ahead
+    // every ~30 s. Bound is 5 min (matching the signed-ts gate below), not
+    // 2 min: a sender whose clock runs a few minutes behind (dual-boot RTC
+    // drift is endemic) must not have EVERY beacon dropped as a replay.
+    // A replayed beacon ≤5 min old can ghost "online" for at most one
+    // stale-sweep window (75 s for current peers) — bounded and harmless.
+    if (ageSec > 300 || ageSec < -600) return // stale replay / clock far ahead
     let payload: HelloPayload
     try {
       payload = JSON.parse(evt.content)

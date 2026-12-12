@@ -66,4 +66,60 @@ test.describe('relay fallback transport', () => {
       await ctxB.close()
     }
   })
+
+  // Presence-only path: with the DM data channel impossible (relay-only
+  // TURN), the friend must still flip online via Nostr presence beacons.
+  // Seeded offline:true here, so any flip to online can only come from the
+  // persistent channel. Regression guard for "friend shows offline forever
+  // despite both apps open and relays connected".
+  test('friend shows online via nostr presence when the DM channel cannot connect', async ({ browser }) => {
+    const ctxA = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
+    const ctxB = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
+    const pageA = await ctxA.newPage()
+    const pageB = await ctxB.newPage()
+    try {
+      await onboard(pageA, 'Alice')
+      await onboard(pageB, 'Bob')
+      const idA = await userIdOf(pageA)
+      const idB = await userIdOf(pageB)
+      expect(idA).not.toBe('')
+      expect(idB).not.toBe('')
+      for (const [page, fid, fname] of [
+        [pageA, idB, 'Bob'],
+        [pageB, idA, 'Alice'],
+      ] as const) {
+        await page.evaluate(
+          (args) => {
+            localStorage.setItem(
+              'rascals.friends.v1',
+              JSON.stringify([{ userId: args.friendId, displayName: args.friendName, online: false, addedAt: 1 }]),
+            )
+            const settings = JSON.parse(localStorage.getItem('rascals.settings.v1') ?? '{}') as Record<string, unknown>
+            settings.hideIp = true
+            settings.defaultTurn = true
+            settings.turnUrl = ''
+            localStorage.setItem('rascals.settings.v1', JSON.stringify(settings))
+          },
+          { friendId: fid, friendName: fname },
+        )
+        await page.reload()
+        await page.getByRole('heading', { name: 'Friends' }).waitFor({ timeout: 20_000 })
+        const cont = page.getByRole('button', { name: 'Continue' })
+        if (await cont.isVisible().catch(() => false)) await cont.click()
+      }
+
+      const onlineFlag = (page: Page, fid: string) => () =>
+        page.evaluate((f) => {
+          const raw = localStorage.getItem('rascals.friends.v1')
+          const list = raw ? (JSON.parse(raw) as Array<{ userId: string; online: boolean }>) : []
+          return list.find((x) => x.userId === f)?.online ?? false
+        }, fid)
+      // Beacons publish at +3s then every 30s; give the relay round-trip room.
+      await expect.poll(onlineFlag(pageA, idB), { timeout: 90_000 }).toBe(true)
+      await expect.poll(onlineFlag(pageB, idA), { timeout: 90_000 }).toBe(true)
+    } finally {
+      await ctxA.close()
+      await ctxB.close()
+    }
+  })
 })
