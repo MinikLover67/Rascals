@@ -367,13 +367,12 @@ export async function startSession(identity: Identity): Promise<void> {
       const now = Date.now()
       for (const f of st.friends) {
         if (!f.online) continue
-        // An actual live DM peer connection is the strongest presence signal
-        // there is — refresh lastSeen so a connected-but-quiet peer (old
-        // client, wedged hello path) is never swept while the channel lives.
-        if ((inst?.peerCount(f.userId) ?? 0) > 0) {
-          lastSeen.set(f.userId, now)
-          continue
-        }
+        // NOTE: peerCount>0 alone is NOT liveness — it only means signaling
+        // saw the peer join the DM room. A wedged ICE/data-channel state
+        // keeps peerCount>0 forever while no traffic flows, and refreshing
+        // lastSeen here starved both this sweep and maybeWedgeHeal (the
+        // "online but messages stuck queued" bug). Real hellos (onHello,
+        // every 30 s for fv>=2 peers) are the liveness signal.
         const lv = inst?.peerFileVersionOf(f.userId) ?? 0
         // fv>=2 peers heartbeat every 30 s — 75 s means they missed 2+ beats.
         // Older clients never heartbeat: without the long window they would
@@ -440,7 +439,9 @@ export async function startSession(identity: Identity): Promise<void> {
 }
 
 /** Rejoin DM rooms that list peers but went silent (wedged discovery).
- * Gated by minAgeMs so healthy rooms and focus spam never churn. */
+ * Gated by minAgeMs so healthy rooms and focus spam never churn. A peer
+ * that still answers a data-channel ping is healthy (quiet old client) and
+ * is left alone; only truly silent rooms get rejoined. */
 function maybeWedgeHeal(minAgeMs: number): void {
   try {
     const inst = getP2P()
@@ -449,11 +450,18 @@ function maybeWedgeHeal(minAgeMs: number): void {
     if (now - lastWedgeHeal < minAgeMs) return
     lastWedgeHeal = now
     const st = useApp.getState()
-    for (const f of st.friends) {
-      if ((inst.peerCount(f.userId) ?? 0) === 0) continue
-      if (now - (lastSeen.get(f.userId) ?? 0) <= 60000) continue
-      void inst.rejoinDmRoom(f.userId).catch(() => {})
-    }
+    void (async () => {
+      for (const f of st.friends) {
+        if ((inst.peerCount(f.userId) ?? 0) === 0) continue
+        if (now - (lastSeen.get(f.userId) ?? 0) <= 60000) continue
+        const ms = await inst.peerPingMs(f.userId).catch(() => null)
+        if (ms !== null) {
+          lastSeen.set(f.userId, Date.now())
+          continue
+        }
+        await inst.rejoinDmRoom(f.userId).catch(() => {})
+      }
+    })()
   } catch {
     // healing must never break the app
   }

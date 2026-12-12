@@ -23,10 +23,13 @@ export async function connectPeers(browser: Browser, timeout = 60_000): Promise<
   await onboard(pageB, 'Bob')
 
   await openHomeSidebar(pageA)
+  // On phone widths the invite code lives on the Profile tab now.
+  if ((pageA.viewportSize()?.width ?? 1440) < 640) await pageA.getByTestId('mobile-tab-profile').click()
   await pageA.getByTestId('show-code').click()
   const code = (await pageA.getByTestId('invite-code').textContent())?.trim() ?? ''
   expect(code).not.toBe('')
   await pageA.keyboard.press('Escape')
+  if ((pageA.viewportSize()?.width ?? 1440) < 640) await pageA.getByTestId('mobile-tab-friends').click()
 
   await pageB.getByRole('button', { name: 'Add friend' }).click()
   await pageB.getByTestId('friends-add-input').fill(code)
