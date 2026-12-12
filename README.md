@@ -21,11 +21,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/brag.gif" alt="Rascals in 7 seconds" width="600" />
+  <img src="docs/branding/brag-poster.jpg" alt="Rascals — current UI" width="600" />
 </p>
 
 <p align="center">
-  <em>7-second demo, straight from the app</em> · <a href="docs/brag.mp4">HD MP4</a>
+  <em>Current UI, straight from the app</em>
 </p>
 
 ---

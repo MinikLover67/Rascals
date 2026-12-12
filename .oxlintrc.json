@@ -4,7 +4,6 @@
   "ignorePatterns": [
     "dist/**",
     "dist-single/**",
-    "docs/web-beta/**",
     "single-file/**",
     "node_modules/**",
     ".local-repair-backup/**"

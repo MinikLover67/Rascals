@@ -11,7 +11,9 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-single/
 dist-ssr
+verify-*.png
 *.local
 src-tauri/target
 src-tauri/gen

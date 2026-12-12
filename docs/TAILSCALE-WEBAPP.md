@@ -6,10 +6,13 @@ Tailscale ist für private Nutzung auf **beiden Seiten kostenlos** (Free plan:
 bis zu 3 Nutzer / 100 Geräte) und verbindet deine Geräte über einen
 verschlüsselten Tunnel, als wären sie im selben WLAN.
 
-Der Trick: Die Web-App ist eine statische Seite (`docs/web-beta` bzw. das
-`rascals-web-*.zip`). Du dienst sie lokal und lässt Tailscale die Adresse im
-Netzwerk veröffentlichen (`tailscale serve`) — mit echtem HTTPS-Zertifikat
-und fester Name, ohne dass du irgendwas freigeben musst.
+Der Trick: Die Desktop-App hat einen eigenen Web-Server eingebaut
+(**Einstellungen → Verbindung → „Auf dem Handy öffnen“**). Er serviert die
+Web-App über deine Tailscale-IP — QR-Code scannen, fertig. Kein separater
+Server, kein Hosten nötig. Alternativ geht auch die statische
+Single-File-Version (`single-file/rascals-web.html`, entsteht bei jedem
+Release-Build) über `tailscale serve` — mit echtem HTTPS-Zertifikat und
+fester Name, ohne dass du irgendwas freigeben musst.
 
 ---
 
@@ -24,18 +27,15 @@ und erreichen sich ab jetzt direkt.
 
 ## 2. Web-App lokal starten (Host-PC)
 
-```powershell
-# Ordner entpacken (rascals-web-v0.1.39.zip) oder das Repo nehmen:
-cd pfad\zu\Rascals\docs\web-beta
+Einfachster Weg (Desktop-App): **Einstellungen → Verbindung →
+„Auf dem Handy öffnen“ → „Handy-Server starten“**, QR-Code mit dem Handy
+scannen — fertig, inkl. optionalem Same-Account-Pairing.
 
-# Python (ist meist vorhanden) — statischer Server auf Port 8080:
-python -m http.server 8080
-```
-
-Alternative mit Node:
+Manuelle Alternative mit der Single-File-Version aus dem Repo:
 
 ```powershell
-npx serve dist -l 8080
+cd pfad\zu\Rascals\single-file
+npx serve . -l 8080
 ```
 
 Test im Browser: `http://localhost:8080` zeigt die Web-App.
