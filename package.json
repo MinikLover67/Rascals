@@ -60,10 +60,6 @@
   "main": "electron/main.cjs",
   "description": "Rascals — private peer-to-peer chat for desktop",
   "author": "Rascals",
-  "directories": {
-    "doc": "docs",
-    "test": "tests"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MinikLover67/Rascals.git"
