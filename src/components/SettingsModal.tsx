@@ -26,6 +26,8 @@ import { qrSvg as renderQrSvg } from '../lib/qr'
 import { toastSuccess } from '../lib/feedback'
 import { useApp, type SoundEvent } from '../store/app'
 import { hashPin, pinValid, randomSalt, verifyPin } from '../lib/applock'
+import { ensureNotifyPermission } from '../lib/notify'
+import { resolveLocale, translate, type LangSetting } from '../lib/i18n'
 import ConnectionDoctor from './ConnectionDoctor'
 import FeedbackModal from './FeedbackModal'
 
@@ -404,9 +406,36 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   control={
                     <Switch
                       on={settings.notifications}
-                      onChange={(on) => setSettings({ notifications: on })}
+                      onChange={(on) => {
+                        setSettings({ notifications: on })
+                        // Turning alerts on IS the user gesture browsers require
+                        // before they will show the permission prompt.
+                        if (on) void ensureNotifyPermission(true)
+                      }}
                       label="Message and call alerts"
                     />
+                  }
+                />
+              </Section>
+            )}
+
+            {section === 'notifications' && (
+              <Section icon={Globe} title={translate(resolveLocale(settings.language), 'settings.language')}>
+                <Row
+                  label={translate(resolveLocale(settings.language), 'settings.language')}
+                  note={translate(resolveLocale(settings.language), 'settings.languageHint')}
+                  control={
+                    <select
+                      aria-label={translate(resolveLocale(settings.language), 'settings.language')}
+                      data-testid="language-select"
+                      value={settings.language}
+                      onChange={(e) => setSettings({ language: e.target.value as LangSetting })}
+                      className={sel}
+                    >
+                      <option value="system">{translate(resolveLocale(settings.language), 'settings.languageSystem')}</option>
+                      <option value="en">{translate(resolveLocale(settings.language), 'settings.languageEn')}</option>
+                      <option value="ar">{translate(resolveLocale(settings.language), 'settings.languageAr')}</option>
+                    </select>
                   }
                 />
               </Section>

@@ -18,6 +18,7 @@ export interface UnifiedChat {
     opts?: SendFileOpts,
   ) => Promise<string | null>
   requestFile: (chatKey: string, fileId: string, fromSeq?: number) => Promise<void>
+  resendFile: (chatKey: string, fileId: string) => Promise<string | null>
 }
 
 const done = (): Promise<void> => Promise.resolve()
@@ -37,6 +38,7 @@ export function chatFor(chatKey: string): UnifiedChat {
       sendPin: (c, id, p) => getChat()?.sendPin(c, id, p) ?? done(),
       sendFile: (c, b, n, o) => getChat()?.sendFile(c, b, n, o) ?? Promise.resolve('Chat not ready.'),
       requestFile: (c, f, s) => getChat()?.requestFile(c, f, s) ?? done(),
+      resendFile: (c, f) => getChat()?.resendFile(c, f) ?? Promise.resolve('Chat not ready.'),
     }
   }
   return {
@@ -48,5 +50,6 @@ export function chatFor(chatKey: string): UnifiedChat {
     sendPin: (c, id, p) => getGroupChat()?.sendPin(c, id, p) ?? done(),
     sendFile: (c, b, n, o) => getGroupChat()?.sendFile(c, b, n, o) ?? Promise.resolve('Chat not ready.'),
     requestFile: (c, f, s) => getGroupChat()?.requestFile(c, f, s) ?? done(),
+    resendFile: () => Promise.resolve('Resend is not available in group chats yet.'),
   }
 }

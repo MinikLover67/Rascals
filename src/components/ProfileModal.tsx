@@ -8,6 +8,8 @@ import {
 import { shortUid } from '../lib/format'
 import { useApp } from '../store/app'
 import ProfileCard from './ProfileCard'
+import ConfirmModal from './ConfirmModal'
+import { resolveLocale, translate } from '../lib/i18n'
 import { useStoredImage } from './useStoredImage'
 
 // Profile card: banner, avatar, styled name, theme colors. Own profile comes
@@ -32,6 +34,9 @@ export default function ProfileModal({
   const [status, setStatus] = useState<string | null>(null)
   const [peerAvatarUrl, setPeerAvatarUrl] = useState<string | null>(null)
   const [peerBannerUrl, setPeerBannerUrl] = useState<string | null>(null)
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
   // Guard so the open-time auto-fetch and a manual Refresh never overlap.
   const fetchingRef = useRef(false)
 
@@ -149,11 +154,24 @@ export default function ProfileModal({
   // Removing a friend must be reachable without hover (touch has none) —
   // the profile card is where people look for it. Same confirm copy as the
   // Friends list; history is kept and re-addable from Recently removed.
-  async function removeFriend() {
-    const label = [...name].length > 30 ? `${[...name].slice(0, 30).join('')}…` : name
-    if (!window.confirm(`Remove ${label} as a friend? Chat history is kept.`)) return
+  function removeFriend() {
+    setConfirmingRemove(true)
+  }
+
+  async function doRemoveFriend() {
+    setConfirmingRemove(false)
     const session = await import('../lib/session')
     await session.unfriend(userId).catch(() => {})
+    useApp.getState().pushToast({
+      title: translate(l, 'friends.removed'),
+      body: translate(l, 'friends.removedBody'),
+      chatKey: null,
+      kind: 'info',
+      actionLabel: translate(l, 'common.undo'),
+      onAction: () => {
+        void session.requestFriend(userId, name).catch(() => {})
+      },
+    })
     onClose()
   }
 
@@ -256,6 +274,18 @@ export default function ProfileModal({
           }
         />
       </div>
+      {confirmingRemove && (
+        <ConfirmModal
+          title={translate(l, 'friends.remove')}
+          body={translate(l, 'friends.removeConfirm', {
+            name: [...name].length > 30 ? `${[...name].slice(0, 30).join('')}…` : name,
+          })}
+          confirmLabel={translate(l, 'common.remove')}
+          danger
+          onConfirm={() => void doRemoveFriend()}
+          onClose={() => setConfirmingRemove(false)}
+        />
+      )}
     </div>
   )
 }

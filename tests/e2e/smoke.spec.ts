@@ -100,11 +100,13 @@ test('restored friend actions work from the Friends view', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Close profile' })).toBeVisible()
   await page.getByRole('button', { name: 'Close profile' }).click()
 
-  page.once('dialog', (d) => void d.dismiss())
+  // App-styled confirm modal (not window.confirm): Cancel keeps the friend.
   await first.getByRole('button', { name: 'Remove friend' }).click()
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByTestId('friend-row')).toHaveCount(2)
-  page.once('dialog', (d) => void d.accept())
   await first.getByRole('button', { name: 'Remove friend' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByTestId('friend-row')).toHaveCount(1)
   await expect(page.getByTestId('recent-row')).toHaveCount(1)
 })
@@ -125,10 +127,15 @@ test('remove friend from the profile modal; touch widths show row actions withou
   }
   await row.getByRole('button', { name: 'View Aria profile' }).click()
   await expect(page.getByTestId('profile-remove-friend')).toBeVisible()
-  page.once('dialog', (d) => void d.accept())
   await page.getByTestId('profile-remove-friend').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
   await expect(page.getByTestId('friend-row')).toHaveCount(0)
   await expect(page.getByTestId('recent-row')).toBeVisible()
+  // Removal feedback: a toast with Undo lands immediately (not OS-only).
+  const toast = page.getByTestId('toast')
+  await expect(toast).toBeVisible()
+  await toast.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: /Pending/ })).toContainText('1')
 })
 
 test('sidebar search filters conversations and New chat opens the add input', async ({ page }) => {
@@ -235,6 +242,48 @@ test('fenced code blocks render with a working copy button and staged files use 
   await pending.getByRole('button', { name: 'Remove notes.txt' }).click()
   await expect(page.getByTestId('pending-file')).toHaveCount(0)
 })
+test('files dropped on the window stage in the open chat', async ({ page }) => {
+  await onboard(page, 'Dropper')
+  await seedStore(page, { friends: [friend('aaaaaaaa', 'Aria', true)] })
+  await page.getByTestId('friend-row').first().getByRole('button', { name: 'Message Aria' }).click()
+  await expect(page.getByTestId('composer')).toBeVisible()
+  await page.evaluate(() => {
+    const dt = new DataTransfer()
+    dt.items.add(new File(['drop hello'], 'dropped.txt', { type: 'text/plain' }))
+    const root = document.getElementById('root')!.firstElementChild as HTMLElement
+    for (const type of ['dragenter', 'dragover'] as const) {
+      root.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }))
+    }
+  })
+  await expect(page.getByTestId('drop-overlay')).toBeVisible()
+  await expect(page.getByTestId('drop-overlay')).toContainText('Drop files to attach')
+  await page.evaluate(() => {
+    const dt = new DataTransfer()
+    dt.items.add(new File(['drop hello'], 'dropped.txt', { type: 'text/plain' }))
+    const root = document.getElementById('root')!.firstElementChild as HTMLElement
+    root.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }))
+  })
+  await expect(page.getByTestId('pending-file')).toContainText('dropped.txt', { timeout: 10_000 })
+})
+
+test('arabic language setting flips the shell to RTL with translated composer', async ({ page }) => {
+  await onboard(page, 'ArabicUser')
+  await seedStore(page, { friends: [friend('aaaaaaaa', 'آريا', true)] })
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('rascals.settings.v1') || '{}') as Record<string, unknown>
+    s.language = 'ar'
+    localStorage.setItem('rascals.settings.v1', JSON.stringify(s))
+  })
+  await page.reload()
+  await page.getByRole('heading', { name: 'Friends' }).waitFor()
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
+  await page.getByTestId('friend-row').first().getByText('آريا').click()
+  const composer = page.getByTestId('composer')
+  await expect(composer).toBeVisible()
+  await expect(composer).toHaveAttribute('placeholder', /راسل/)
+})
+
 test('chat avatar and name open the sender profile', async ({ page }) => {
   await onboard(page, 'Peeker')
   await seedStore(page, { friends: [friend('aaaaaaaa', 'Aria', true)] })

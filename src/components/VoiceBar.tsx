@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Mic, MicOff, PhoneOff, ScreenShare, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { getVoice } from '../lib/session'
 import { useApp } from '../store/app'
+import { resolveLocale, translate } from '../lib/i18n'
 
 function fmtElapsed(since: number, now: number): string {
   const s = Math.max(0, Math.floor((now - since) / 1000))
@@ -13,6 +14,8 @@ function fmtElapsed(since: number, now: number): string {
 // Persistent control bar while in a 1:1 call or a voice channel.
 export default function VoiceBar() {
   const voice = useApp((s) => s.voice)
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
   const [now, setNow] = useState(() => Date.now())
   const [err, setErr] = useState<string | null>(null)
 
@@ -25,7 +28,7 @@ export default function VoiceBar() {
   if (!voice.call && !voice.channel) return null
   const api = getVoice()
   const label = voice.call
-    ? `${voice.call.peerName} - ${voice.call.state === 'ringing' ? (voice.call.outgoing ? 'ringing…' : 'connecting…') : fmtElapsed(voice.call.startedAt, now)}`
+    ? `${voice.call.peerName} - ${voice.call.state === 'ringing' ? (voice.call.outgoing ? translate(l, 'call.ringing') : translate(l, 'call.connecting')) : voice.call.state === 'connecting' ? translate(l, 'call.connecting') : fmtElapsed(voice.call.startedAt, now)}`
     : `${voice.channel?.title} - ${voice.participants.length} in voice`
 
   async function toggleShare() {
@@ -59,7 +62,7 @@ export default function VoiceBar() {
         className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.muted ? 'bg-rascal-el text-rascal-text' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         {voice.muted ? <MicOff size={14} /> : <Mic size={14} />}
-        {voice.muted ? 'Unmute' : 'Mute'}
+        <span className="hidden sm:inline">{voice.muted ? 'Unmute' : 'Mute'}</span>
       </button>
       <button
         onClick={() => api?.setDeafened(!voice.deafened)}
@@ -67,7 +70,7 @@ export default function VoiceBar() {
         className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.deafened ? 'bg-rascal-el text-rascal-text' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         {voice.deafened ? <VolumeX size={14} /> : <Volume2 size={14} />}
-        {voice.deafened ? 'Undeafen' : 'Deafen'}
+        <span className="hidden sm:inline">{voice.deafened ? 'Undeafen' : 'Deafen'}</span>
       </button>
       <button
         onClick={() => void toggleCamera()}
@@ -75,7 +78,7 @@ export default function VoiceBar() {
         className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.camOn ? 'bg-rascal-accent text-white' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         {voice.camOn ? <VideoOff size={14} /> : <Video size={14} />}
-        {voice.camOn ? 'Cam on' : 'Camera'}
+        <span className="hidden sm:inline">{voice.camOn ? 'Cam on' : 'Camera'}</span>
       </button>
       <button
         onClick={() => void toggleShare()}
@@ -83,19 +86,19 @@ export default function VoiceBar() {
         className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.sharing ? 'bg-rascal-accent text-white' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
         <ScreenShare size={14} />
-        {voice.sharing ? 'Sharing...' : 'Share'}
+        <span className="hidden sm:inline">{voice.sharing ? 'Sharing...' : 'Share'}</span>
       </button>
       <button
         onClick={() => {
           if (voice.call) void api?.hangup().catch(() => {})
           else void api?.leaveChannel().catch(() => {})
         }}
-        title="Leave"
+        title={translate(l, 'call.leave')}
         data-testid="leave-call"
-        className="flex items-center gap-1.5 rounded-md bg-[#FDECEA] px-3 py-1 text-xs font-semibold text-rascal-red transition-colors hover:bg-rascal-el"
+        className="flex items-center gap-1.5 rounded-md bg-[#FDECEA] px-3 py-1 text-xs font-semibold text-rascal-red transition-[background-color,transform] duration-150 hover:bg-rascal-el active:scale-[0.96]"
       >
         <PhoneOff size={14} />
-        Leave
+        <span className="hidden sm:inline">{translate(l, 'call.leave')}</span>
       </button>
     </div>
   )

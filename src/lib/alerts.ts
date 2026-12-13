@@ -5,6 +5,11 @@ import { useApp } from '../store/app'
 import { flashTaskbar, isHidden, notifyUser } from './notify'
 import { playSound } from './sound'
 import { shapeDisplayName } from './format'
+import { resolveLocale, translate } from './i18n'
+
+function locale() {
+  return resolveLocale(useApp.getState().settings.language)
+}
 
 // OS notifications can't CSS-truncate: slice names short with an ellipsis.
 function noteName(raw: string): string {
@@ -36,7 +41,7 @@ export function alertIncomingDM(friendId: string, preview: string): void {
       void notifyUser(name, preview.slice(0, 140))
       void flashTaskbar()
     }
-    useApp.getState().pushToast({ title: name, body: preview.slice(0, 140), chatKey: friendId })
+    useApp.getState().pushToast({ title: name, body: preview.slice(0, 140), chatKey: friendId, kind: 'message' })
   }
 }
 
@@ -53,21 +58,33 @@ export function alertIncomingGroup(chatKey: string, senderId: string, preview: s
       void notifyUser(title, preview.slice(0, 140))
       void flashTaskbar()
     }
-    s.pushToast({ title, body: preview.slice(0, 140), chatKey })
+    s.pushToast({ title, body: preview.slice(0, 140), chatKey, kind: 'message' })
   }
 }
 
 export function alertFriendRequest(displayName: string): void {
   playSound('request')
   const name = noteName(displayName)
+  const l = locale()
+  const title = translate(l, 'friends.requestTitle')
+  const body = translate(l, 'friends.requestBody', { name })
   if (isHidden()) {
-    void notifyUser('New friend request', `${name} wants to connect on Rascals.`)
+    void notifyUser(title, body)
     void flashTaskbar()
   }
-  useApp.getState().pushToast({ title: 'New friend request', body: `${name} wants to connect.`, chatKey: null })
+  useApp.getState().pushToast({ title, body, chatKey: null, kind: 'info' })
 }
 
 export function alertCallMissed(peerName: string): void {
   playSound('request')
-  void notifyUser('Missed voice call', `${noteName(peerName)} called while you were away.`)
+  const l = locale()
+  const title = translate(l, 'call.missedTitle')
+  const body = translate(l, 'call.missedBody', { name: noteName(peerName) })
+  // In-app toast ALWAYS (it used to be OS-only, which in a browser without
+  // granted permission meant a missed call produced no visible feedback).
+  useApp.getState().pushToast({ title, body, chatKey: null, kind: 'call' })
+  if (isHidden()) {
+    void notifyUser(title, body)
+    void flashTaskbar()
+  }
 }

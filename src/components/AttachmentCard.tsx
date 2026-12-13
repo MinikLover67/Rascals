@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Download, Pause, Play, RotateCcw } from 'lucide-react'
 import { blobUrl } from '../lib/idb'
-import { chatFor } from '../lib/chatapi'
+import { chatFor, isGroupChat } from '../lib/chatapi'
 import { fmtBytes, fmtDuration } from '../lib/format'
+import { resolveLocale, translate } from '../lib/i18n'
 import { useApp, type ChatMessage } from '../store/app'
 import { DotsLoader } from './Loaders'
 import Waveform from './Waveform'
@@ -143,10 +144,15 @@ export default function AttachmentCard({
   const pct = Math.min(100, Math.round((received / total) * 100))
   const mine = m.mine
 
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
+
   // Loads the blob URL from IndexedDB: genuine external-system sync.
+  // Senders hold their own bytes from the start; receivers only once the
+  // transfer assembled (ready).
   useEffect(() => {
     let live = true
-    if (fileId && ready) {
+    if (fileId && (ready || m.mine)) {
       void blobUrl(fileId).then((u) => {
         // eslint-disable-next-line react/set-state-in-effect
         if (live) setUrl(u)
@@ -158,7 +164,7 @@ export default function AttachmentCard({
     return () => {
       live = false
     }
-  }, [ready, fileId])
+  }, [ready, fileId, m.mine])
 
   const file = m.file
   if (!file) return null
@@ -172,11 +178,19 @@ export default function AttachmentCard({
   async function retry() {
     setErr(null)
     try {
-      await chatFor(chatKey).requestFile(chatKey, fid, 0)
+      if (mine) {
+        const err = await chatFor(chatKey).resendFile(chatKey, fid)
+        if (err) setErr(err)
+      } else {
+        await chatFor(chatKey).requestFile(chatKey, fid, 0)
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Request failed')
     }
   }
+
+  const senderDoneSending = mine && !ready && received >= total
+  const senderQueued = mine && !ready && received === 0 && m.status === 'queued'
 
   const cardTone = mine
     ? 'border-white/25 bg-white/10 text-white'
@@ -205,7 +219,7 @@ export default function AttachmentCard({
           </div>
         </div>
       )}
-      {isImage && !url && (
+      {isImage && !url && !mine && (
         <div className="mt-1.5">
           <button onClick={retry} className={`flex items-center gap-1.5 text-[11px] underline underline-offset-2 ${mine ? 'text-white/80' : 'text-rascal-muted'}`}>
             <RotateCcw size={12} /> reload full image
@@ -231,10 +245,30 @@ export default function AttachmentCard({
             <div className={`flex items-center gap-1.5 text-[11px] ${subTone}`}>
               <span>{fmtBytes(file.size)}</span>
               {!ready && <DotsLoader />}
-              {!ready && <span>{mine ? 'sending' : 'receiving'}…</span>}
+              {!ready && (
+                <span>
+                  {senderQueued
+                    ? translate(l, 'files.queued')
+                    : senderDoneSending
+                      ? translate(l, 'files.waitingForPeer')
+                      : mine
+                        ? translate(l, 'files.sending')
+                        : translate(l, 'files.receiving')}
+                </span>
+              )}
             </div>
           </div>
           {ready && url && <SaveLink url={url} filename={file.name} mine={mine} />}
+          {!ready && mine && !isGroupChat(chatKey) && (
+            <button
+              onClick={retry}
+              aria-label={translate(l, 'common.retry')}
+              title={translate(l, 'common.retry')}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/15"
+            >
+              <RotateCcw size={14} />
+            </button>
+          )}
           {!ready && !mine && (
             <button
               onClick={retry}
@@ -254,13 +288,15 @@ export default function AttachmentCard({
           </div>
           <div className={`mt-1 flex items-center gap-2 text-[11px] ${subTone}`}>
             <span className="num">
-              {pct}%{mine ? ' uploaded' : ' downloaded'}
+              {senderDoneSending
+                ? translate(l, 'files.waitingForPeer')
+                : mine
+                  ? translate(l, 'files.percentUploaded', { pct })
+                  : translate(l, 'files.percentDownloaded', { pct })}
             </span>
-            {!mine && (
-              <button onClick={retry} className="underline underline-offset-2">
-                retry
-              </button>
-            )}
+            <button onClick={retry} className="underline underline-offset-2">
+              {translate(l, 'common.retry')}
+            </button>
           </div>
         </div>
       )}

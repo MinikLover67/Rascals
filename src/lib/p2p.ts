@@ -179,6 +179,16 @@ export interface FileGetMsg {
   [key: string]: string | number
 }
 
+/** Receiver -> sender: the file assembled complete. Old clients ignore the
+ *  action (no handler registered) and just never flip their sender card. */
+export interface FileAckMsg {
+  v: number
+  to: string
+  from: string
+  fileId: string
+  [key: string]: string | number
+}
+
 /** Profile look exchange (Nitro-for-free): request + versioned show.
  * Images ride as base64 boxes sealed with the DM session key, capped small.
  * Old clients have no handler and ignore both actions (safe no-op). */
@@ -245,6 +255,7 @@ export type MsgActionName =
   | 'fchunk'
   | 'fbatch'
   | 'fget'
+  | 'fack'
   | 'profget'
   | 'profshow'
   | 'pimg'
@@ -261,6 +272,7 @@ export type MsgWire =
   | FileChunkMsg
   | FileBatchMsg
   | FileGetMsg
+  | FileAckMsg
   | ProfileReqMsg
   | ProfileShowMsg
   | ProfileImgMsg
@@ -512,6 +524,7 @@ export interface MsgHandlers {
   onFileChunk: (from: string, msg: FileChunkMsg) => void
   onFileBatch: (from: string, msg: FileBatchMsg) => void
   onFileGet: (from: string, msg: FileGetMsg) => void
+  onFileAck: (from: string, msg: FileAckMsg) => void
   onProfileGet: (from: string, msg: ProfileReqMsg) => void
   onProfileShow: (from: string, msg: ProfileShowMsg) => void
   onProfileImg: (from: string, msg: ProfileImgMsg) => void
@@ -875,6 +888,12 @@ export class P2P {
         return
       if (typeof data.fileId === 'string')
         this.msg?.onFileGet(data.from, data)
+    }
+    wire('fack').onMessage = (data: FileAckMsg) => {
+      if (!data || data.v !== 1 || data.from !== friendId || data.to !== me)
+        return
+      if (typeof data.fileId === 'string')
+        this.msg?.onFileAck(data.from, data)
     }
     wire('profget').onMessage = (data: ProfileReqMsg) => {
       if (!data || data.v !== 1 || data.from !== friendId || data.to !== me)

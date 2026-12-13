@@ -1,0 +1,43 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{background:#dfe7df}
+.stage{position:relative;width:1920px;height:560px;overflow:hidden;background:linear-gradient(115deg,#f4f7f3 0%,#e9f1e9 52%,#dce9dc 100%)}
+.glow{position:absolute;width:820px;height:820px;border-radius:50%;background:radial-gradient(circle,rgb(128 199 118/.38),transparent 65%);top:-360px;right:180px}
+.glow2{position:absolute;width:560px;height:560px;border-radius:50%;background:radial-gradient(circle,rgb(37 90 65/.16),transparent 65%);bottom:-300px;left:-130px}
+.left{position:absolute;left:96px;top:104px;width:640px;z-index:3}
+.logo{display:flex;align-items:center;gap:24px;animation:pop .7s cubic-bezier(.22,1.4,.36,1) both}
+.logo img{width:96px;height:96px;border-radius:24px;box-shadow:0 14px 32px rgb(37 90 65/.28)}
+.word{font-size:76px;font-weight:700;letter-spacing:-.02em;color:#0f0d0c;line-height:1}
+.tag{margin-top:30px;font-size:28px;line-height:1.45;color:#3f4a3f;max-width:540px;animation:rise .7s .25s ease-out both}
+.tag b{color:#255a41}
+.chips{display:flex;gap:12px;margin-top:30px;animation:rise .7s .45s ease-out both}
+.chip{background:#fff;border:1px solid rgb(37 90 65/.14);color:#255a41;font-size:18px;font-weight:600;padding:12px 20px;border-radius:99px;box-shadow:0 4px 14px rgb(37 90 65/.10)}
+.card{position:absolute;background:#fff;border-radius:24px;border:1px solid rgb(15 13 12/.07);box-shadow:0 24px 48px rgb(63 84 63/.22);overflow:hidden}
+.main{width:920px;height:510px;right:252px;top:36px;transform:rotate(-1.6deg);z-index:1;animation:slideIn .9s .15s cubic-bezier(.22,1,.36,1) both}
+.main img{width:100%;height:100%;object-fit:cover;object-position:28% 0;filter:blur(.6px) saturate(1.05)}
+.mobile{width:206px;height:414px;right:104px;top:92px;transform:rotate(2.4deg);z-index:2;border-radius:32px;animation:slideIn .9s .4s cubic-bezier(.22,1,.36,1) both}
+.mobile img{width:100%;height:100%;object-fit:cover;object-position:top center;filter:blur(.6px) saturate(1.05)}
+.float-chip{position:absolute;right:880px;top:430px;z-index:3;background:#255a41;color:#fff;font-size:19px;font-weight:600;padding:14px 24px;border-radius:99px;box-shadow:0 14px 28px rgb(37 90 65/.35);animation:rise .8s .6s ease-out both}
+.custom{position:absolute;left:664px;top:336px;width:280px;height:174px;z-index:2;transform:rotate(2deg);animation:slideIn .9s .55s cubic-bezier(.22,1,.36,1) both}
+.custom img{width:100%;height:100%;object-fit:cover;object-position:top center;filter:blur(.6px) saturate(1.05)}
+@keyframes slideIn{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+.bar{position:absolute;left:96px;bottom:34px;display:flex;gap:10px;z-index:3}
+.dot{width:12px;height:12px;border-radius:50%;background:#80c776}
+.dot.on{background:#255a41;width:34px;border-radius:6px}
+</style></head><body>
+<div class="stage">
+  <div class="glow"></div><div class="glow2"></div>
+  <div class="left">
+    <div class="logo"><img src="logo-mark.svg" alt="Rascals logo"><div class="word">Rascals</div></div>
+    <p class="tag">Private P2P chat for <b>desktop &amp; phone</b> — no accounts, no servers, invite codes only.</p>
+    <div class="chips"><span class="chip">End-to-end encrypted</span><span class="chip">Windows · Linux · Web</span></div>
+  </div>
+  <div class="card main"><img src="shot-desktop-chat.png" alt="Rascals desktop app"></div>
+  <div class="card mobile"><img src="shot-mobile-chats.png" alt="Rascals on mobile"></div>
+  <div class="card custom"><img src="shot-desktop-customize.png" alt="Rascals customization"></div>
+  <div class="float-chip">Works over Tailscale QR pairing</div>
+  <div class="bar"><span class="dot on"></span><span class="dot"></span><span class="dot"></span></div>
+</div>
+</body></html>

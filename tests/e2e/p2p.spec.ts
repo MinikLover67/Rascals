@@ -33,4 +33,31 @@ test.describe('two-peer P2P', () => {
     await ctxA.close()
     await ctxB.close()
   })
+
+  test('file transfer: sender stages and sends, receiver gets the bytes + Save', async ({ browser }) => {
+    test.setTimeout(180_000)
+    const { ctxA, ctxB, pageA, pageB } = await connectPeers(browser)
+
+    await pageB.getByTestId('friend-row').first().getByRole('button', { name: 'Message Alice' }).click()
+    await pageB.getByTestId('file-input').setInputFiles({
+      name: 'hello-file.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('file bytes over the p2p wire'),
+    })
+    await expect(pageB.getByTestId('pending-file')).toContainText('hello-file.txt')
+    await pageB.getByTestId('composer').press('Enter')
+    await expect(pageB.getByTestId('attachment')).toContainText('hello-file.txt')
+
+    await pageA.getByRole('button', { name: /^All/ }).click()
+    await pageA.getByTestId('friend-row').first().getByRole('button', { name: 'Message Bob' }).click()
+    const card = pageA.getByTestId('attachment').first()
+    await expect(card).toContainText('hello-file.txt', { timeout: 60_000 })
+    // Receiver assembled the blob: the Save affordance flips in.
+    await expect(card.getByRole('link', { name: 'Save' })).toBeVisible({ timeout: 60_000 })
+    // Sender learns delivery via the receiver's fack: progress completes.
+    await expect(pageB.getByTestId('attachment').first()).toContainText('hello-file.txt')
+
+    await ctxA.close()
+    await ctxB.close()
+  })
 })

@@ -56,6 +56,17 @@ app identity that old installs will not trust.
 First-time friends still install from the setup exe once; every release after
 that arrives over the air.
 
+## GitHub social preview banner
+
+`docs/branding/social-preview-1920x560.png` (1920×560, ~50 KB) is the repo
+social-preview image. Upload it under repo Settings → General → Social
+preview, then re-check the rendered card (GitHub may crop differently than
+spec). Regenerate any time with:
+
+```powershell
+node scripts/brag/make-social-preview.mjs
+```
+
 ## Changing the update location
 
 Point the updater elsewhere by editing `plugins.updater.endpoints` in

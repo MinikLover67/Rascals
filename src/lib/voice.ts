@@ -10,9 +10,27 @@ import { alertCallMissed } from './alerts'
 import { notifyUser } from './notify'
 import { startRingLoop, stopRingLoop } from './sound'
 import { useApp, type VoiceParticipant } from '../store/app'
+import { hasWebRTC, P2PUnavailableError } from './webcap'
+import { resolveLocale, translate } from './i18n'
+import { toastError } from './feedback'
 import type { Identity } from './identity'
 
 const RING_SECONDS = 45
+const MEDIA_CONNECT_SECONDS = 20
+
+function locale() {
+  return resolveLocale(useApp.getState().settings.language)
+}
+
+/** Human, actionable copy for getUserMedia failures (specific > generic). */
+export function mediaErrorMessage(e: unknown): string {
+  const name = e instanceof DOMException ? e.name : ''
+  const l = locale()
+  if (name === 'NotAllowedError' || name === 'SecurityError') return translate(l, 'call.micDenied')
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return translate(l, 'call.micUnavailable')
+  if (e instanceof Error && e.message) return e.message
+  return translate(l, 'call.micUnavailable')
+}
 
 export interface VoiceDeps {
   identity: () => Identity | null
@@ -67,6 +85,7 @@ export function bindVoice(deps: VoiceDeps) {
   let videoTick = 0
   let speakTimer: number | null = null
   let ringTimer: number | null = null
+  let mediaTimer: number | null = null
   const peerNames = new Map<string, { userId: string; name: string }>()
 
   function bumpVideos(): void {
@@ -172,14 +191,22 @@ export function bindVoice(deps: VoiceDeps) {
 
   async function micStream(): Promise<MediaStream> {
     const micId = useApp.getState().settings.micId
-    return navigator.mediaDevices.getUserMedia({
-      audio: {
-        deviceId: micId ? { exact: micId } : undefined,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    })
+    const audio: MediaStreamConstraints['audio'] = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    }
+    if (micId) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({ audio: { ...audio, deviceId: { exact: micId } } })
+      } catch (e) {
+        // Stale/unplugged device id: fall back to the default mic instead of
+        // failing the call. Denied permission surfaces immediately.
+        const name = e instanceof DOMException ? e.name : ''
+        if (name !== 'OverconstrainedError' && name !== 'NotFoundError' && name !== 'DevicesNotFoundError') throw e
+      }
+    }
+    return navigator.mediaDevices.getUserMedia({ audio })
   }
 
   function applyMute(): void {
@@ -302,6 +329,15 @@ export function bindVoice(deps: VoiceDeps) {
         setParts(parts)
       }
       r.onPeerJoin = (peerId: string) => {
+        // A peer in the MEDIA room is the real "connected" signal — the
+        // accept signal alone can precede a dead media path.
+        if (roomKind === 'call') {
+          const cur = useApp.getState().voice.call
+          if (cur && cur.state !== 'active') {
+            clearMediaTimer()
+            useApp.getState().setVoice({ call: { ...cur, state: 'active' } })
+          }
+        }
         // New handshake = fresh connection: (re)share our current local
         // media with exactly this peer. Targeted sends avoid duplicates.
         // (Trystero only applies addStream/addTrack to CURRENT peers, so a
@@ -463,16 +499,38 @@ export function bindVoice(deps: VoiceDeps) {
     stopRingLoop()
   }
 
+  function clearMediaTimer(): void {
+    if (mediaTimer !== null) {
+      clearTimeout(mediaTimer)
+      mediaTimer = null
+    }
+  }
+
+  /** 'connecting' must become 'active' (peer joins media) within a bound,
+   *  or the user stares at a fake-live call forever. */
+  function startMediaTimer(callId: string): void {
+    clearMediaTimer()
+    mediaTimer = window.setTimeout(() => {
+      const cur = useApp.getState().voice.call
+      if (cur && cur.callId === callId && cur.state === 'connecting') {
+        const l = locale()
+        toastError(translate(l, 'call.failed'), translate(l, 'call.connectFailed'))
+        void endCall('failed', true)
+      }
+    }, MEDIA_CONNECT_SECONDS * 1000)
+  }
+
   function fmtDur(ms: number): string {
     const s = Math.max(0, Math.round(ms / 1000))
     if (s < 60) return `${s}s`
     return `${Math.floor(s / 60)}m ${s % 60}s`
   }
 
-  async function endCall(reason: 'ended' | 'declined' | 'missed' | 'no-answer' | 'cancelled', announce: boolean): Promise<void> {
+  async function endCall(reason: 'ended' | 'declined' | 'missed' | 'no-answer' | 'cancelled' | 'failed', announce: boolean): Promise<void> {
     const v = useApp.getState().voice
     const call = v.call
     clearRingTimer()
+    clearMediaTimer()
     leaveRoomOnly()
     stopTracks()
     useApp.getState().resetVoice()
@@ -486,11 +544,11 @@ export function bindVoice(deps: VoiceDeps) {
               ? 'Call declined'
               : reason === 'cancelled'
                 ? 'Call cancelled'
-                : `Call ended - ${fmtDur(Date.now() - call.startedAt)}`
+                : reason === 'failed'
+                  ? 'Call failed — connection could not be established'
+                  : `Call ended - ${fmtDur(Date.now() - call.startedAt)}`
       deps.postSys(call.peerId, label, !call.outgoing && reason === 'missed' ? false : call.outgoing)
-      if (reason === 'missed' && typeof document !== 'undefined' && document.hidden) {
-        alertCallMissed(call.peerName)
-      }
+      if (reason === 'missed') alertCallMissed(call.peerName)
     }
   }
 
@@ -499,13 +557,14 @@ export function bindVoice(deps: VoiceDeps) {
   async function startCall(friendId: string): Promise<string | null> {
     const v = useApp.getState().voice
     if (v.call || v.channel) return 'Already in a call.'
+    if (!hasWebRTC()) return new P2PUnavailableError().message
     if (!deps.peerOnline(friendId)) return 'They are offline.'
     const callId = crypto.randomUUID()
     let stream: MediaStream
     try {
       stream = await micStream()
-    } catch {
-      return 'Microphone unavailable - check browser permissions.'
+    } catch (e) {
+      return mediaErrorMessage(e)
     }
     const err = await joinRoomCommon(`rascals-call:${callId}`, 'call')
     if (err) {
@@ -530,7 +589,12 @@ export function bindVoice(deps: VoiceDeps) {
     })
     upsertSelf()
     await broadcastHello().catch(() => {})
-    await deps.sendCall(friendId, 'offer', callId)
+    const sent = await deps.sendCall(friendId, 'offer', callId).catch(() => false)
+    if (!sent) {
+      // Nobody got the offer — don't ring for 45 s into the void.
+      await endCall('cancelled', false)
+      return translate(locale(), 'call.couldNotReach', { name: deps.displayNameOf(friendId) })
+    }
     clearRingTimer()
     ringTimer = window.setTimeout(() => {
       const cur = useApp.getState().voice.call
@@ -545,11 +609,12 @@ export function bindVoice(deps: VoiceDeps) {
   async function acceptCall(): Promise<string | null> {
     const call = useApp.getState().voice.call
     if (!call || call.outgoing || call.state !== 'ringing') return 'No incoming call.'
+    if (!hasWebRTC()) return new P2PUnavailableError().message
     let stream: MediaStream
     try {
       stream = await micStream()
-    } catch {
-      return 'Microphone unavailable - check browser permissions.'
+    } catch (e) {
+      return mediaErrorMessage(e)
     }
     clearRingTimer()
     const err = await joinRoomCommon(`rascals-call:${call.callId}`, 'call')
@@ -567,9 +632,10 @@ export function bindVoice(deps: VoiceDeps) {
     watchStream('self', stream)
     startSpeakingPoll()
     useApp.getState().setVoice({
-      call: { ...call, state: 'active' },
+      call: { ...call, state: 'connecting' },
       participants: [],
     })
+    startMediaTimer(call.callId)
     upsertSelf()
     await broadcastHello().catch(() => {})
     await deps.sendCall(call.peerId, 'accept', call.callId)
@@ -596,11 +662,12 @@ export function bindVoice(deps: VoiceDeps) {
     if (v.call) return 'Finish your call first.'
     if (v.channel && v.channel.chatKey === chatKey) return null
     if (v.channel) await leaveChannel()
+    if (!hasWebRTC()) return new P2PUnavailableError().message
     let stream: MediaStream
     try {
       stream = await micStream()
-    } catch {
-      return 'Microphone unavailable - check browser permissions.'
+    } catch (e) {
+      return mediaErrorMessage(e)
     }
     const err = await joinRoomCommon(`rascals-voice:${chatKey}`, 'channel')
     if (err) {
@@ -839,8 +906,15 @@ export function bindVoice(deps: VoiceDeps) {
         },
       })
       startRingLoop()
+      const l = locale()
+      useApp.getState().pushToast({
+        title: deps.displayNameOf(from),
+        body: translate(l, 'call.incoming'),
+        chatKey: from,
+        kind: 'call',
+      })
       if (typeof document !== 'undefined' && document.hidden) {
-        void notifyUser('Incoming voice call', `${deps.displayNameOf(from)} is calling...`)
+        void notifyUser(translate(l, 'call.incoming'), deps.displayNameOf(from))
       }
       ringTimer = window.setTimeout(() => {
         const cur = useApp.getState().voice.call
@@ -854,7 +928,8 @@ export function bindVoice(deps: VoiceDeps) {
     if (!call || call.callId !== callId) return
     if (kind === 'accept' && call.outgoing && call.state === 'ringing') {
       clearRingTimer()
-      useApp.getState().setVoice({ call: { ...call, state: 'active' } })
+      useApp.getState().setVoice({ call: { ...call, state: 'connecting' } })
+      startMediaTimer(callId)
     } else if (kind === 'decline' && call.outgoing) {
       void endCall('declined', true)
     } else if (kind === 'hangup') {

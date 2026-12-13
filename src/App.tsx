@@ -26,6 +26,7 @@ import { checkForUpdates } from './lib/updater'
 import { useIsMobile } from './lib/useIsMobile'
 import { pairingKeyFromUrl } from './lib/pairing'
 import { groupChatKey, useApp } from './store/app'
+import { isRTL, resolveLocale } from './lib/i18n'
 
 function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
   const [name, setName] = useState('')
@@ -446,8 +447,17 @@ export default function App() {
   const lockEnabled = useApp((s) => s.settings.lockEnabled)
   const lockHash = useApp((s) => s.settings.lockHash)
   const lockSalt = useApp((s) => s.settings.lockSalt)
+  const language = useApp((s) => s.settings.language)
   const [appUnlocked, setAppUnlocked] = useState(false)
   const lockGate = lockEnabled && !!lockHash && !!lockSalt && !appUnlocked
+
+  // Language + direction: 'system' follows the OS/browser; Arabic flips the
+  // whole shell to RTL (logical CSS properties carry the mirroring).
+  useEffect(() => {
+    const loc = resolveLocale(language)
+    document.documentElement.lang = loc
+    document.documentElement.dir = isRTL(loc) ? 'rtl' : 'ltr'
+  }, [language])
 
   useEffect(() => {
     let cancelled = false
@@ -638,12 +648,25 @@ export default function App() {
       <TitleBar />
       {dragging && (
         <div
-          className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-rascal-accent bg-rascal-accent/10"
+          className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-rascal-accent/5 backdrop-blur-[1px]"
           data-testid="drop-overlay"
         >
-          <span className="flex items-center gap-1.5 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold">
-            <Upload size={18} className="text-rascal-accent-text" />
-            {dropChatKey() ? 'Drop files to attach — Enter sends them' : 'Open a chat first to send files'}
+          <span
+            className={`card-pop flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed px-8 py-6 text-center shadow-panel ${
+              dropChatKey()
+                ? 'border-rascal-accent bg-rascal-panel'
+                : 'border-rascal-amber bg-rascal-panel'
+            }`}
+          >
+            <span className={`grid h-12 w-12 place-items-center rounded-full ${dropChatKey() ? 'bg-rascal-accent text-white' : 'bg-rascal-amber/20 text-rascal-amber'}`}>
+              <Upload size={22} />
+            </span>
+            <span className="text-sm font-semibold text-rascal-text">
+              {dropChatKey() ? 'Drop files to attach' : 'Open a chat first to send files'}
+            </span>
+            <span className="text-xs text-rascal-muted">
+              {dropChatKey() ? 'They stage in the composer — Enter sends everything' : 'Then drop files anywhere on screen'}
+            </span>
           </span>
         </div>
       )}

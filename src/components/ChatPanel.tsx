@@ -22,6 +22,9 @@ import { MAX_FILE_BYTES } from '../lib/chat'
 import { onDropFiles } from '../lib/dropfiles'
 import { collectPastedFiles, dedupeImageDupes } from '../lib/clipboard'
 import { onMessageLinkClick } from '../lib/links'
+import { resolveLocale, translate } from '../lib/i18n'
+import { ensureNotifyPermission } from '../lib/notify'
+import ConfirmModal from './ConfirmModal'
 
 function fmtTime(ts: number): string {
   const d = new Date(ts)
@@ -214,7 +217,7 @@ function Bubble({
     )
   }
   return (
-    <div id={`msg-${m.id}`} className={`group flex max-w-[68%] gap-3 scroll-mt-4 ${m.mine ? 'ml-auto flex-row-reverse' : ''}`}>
+    <div id={`msg-${m.id}`} className={`msg-in group flex max-w-[68%] gap-3 scroll-mt-4 ${m.mine ? 'ms-auto flex-row-reverse' : ''}`}>
       <button
         type="button"
         onClick={() => onProfile(m.mine ? myId : (m.sender ?? m.friendId))}
@@ -247,8 +250,8 @@ function Bubble({
         <div
           className={`msg-body w-fit max-w-full border px-[14px] py-[10px] text-sm leading-[1.5] ${
             m.mine
-              ? 'msg-mine rounded-[14px] rounded-br-[6px] border-rascal-accent bg-rascal-accent text-white'
-              : 'rounded-[14px] rounded-bl-[6px] border-rascal-line bg-rascal-panel text-rascal-text'
+              ? 'msg-mine rounded-[14px] rounded-br-[6px] border-rascal-accent bg-rascal-accent text-white shadow-panel'
+              : 'rounded-[14px] rounded-bl-[6px] border-rascal-line bg-rascal-panel text-rascal-text shadow-panel'
           }`}
         >
           {replyTarget && !replyTarget.deleted && (
@@ -268,6 +271,7 @@ function Bubble({
           {m.file && <AttachmentCard chatKey={chatKey} m={m} />}
           {m.body && (
             <div
+              dir="auto"
               className="inline text-sm leading-[1.5] break-words"
               dangerouslySetInnerHTML={{ __html: codeCopied ? renderMarkdown(m.body).replace(">Copy</button>", ">Copied</button>") : renderMarkdown(m.body) }}
               onClickCapture={handleContentClick}
@@ -373,44 +377,41 @@ function ManagedGroupInfo({
 
 function VoiceHeaderButton({ chatKey, isGroup, title }: { chatKey: string; isGroup: boolean; title: string }) {
   const voice = useApp((s) => s.voice)
-  const [err, setErr] = useState<string | null>(null)
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
 
   if (!isGroup) {
     const inCallWith = voice.call && voice.call.peerId === chatKey
     return (
-      <>
-        {err && <span className="max-w-40 truncate text-[11px] text-rascal-red" title={err}>{err}</span>}
-        <button
-          onClick={() => {
-            setErr(null)
-            if (inCallWith) return
-            void getVoice()?.startCall(chatKey).then((e) => {
-              if (e) setErr(e)
-            })
-          }}
-          disabled={!!inCallWith}
-          data-testid="call-button"
-          aria-label={inCallWith ? 'In call' : 'Start a voice call'}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text disabled:opacity-50"
-          title={inCallWith ? 'In call (controls below)' : 'Start a voice call'}
-        >
-          <Phone size={16} strokeWidth={1.75} />
-        </button>
-      </>
+      <button
+        onClick={() => {
+          if (inCallWith) return
+          void ensureNotifyPermission(true)
+          void getVoice()?.startCall(chatKey).then((e) => {
+            if (e) toastError(translate(l, 'call.failed'), e)
+          })
+        }}
+        disabled={!!inCallWith}
+        data-testid="call-button"
+        aria-label={inCallWith ? translate(l, 'call.inCall') : translate(l, 'call.start')}
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text disabled:opacity-50"
+        title={inCallWith ? translate(l, 'call.inCall') : translate(l, 'call.start')}
+      >
+        <Phone size={16} strokeWidth={1.75} />
+      </button>
     )
   }
 
   const joined = voice.channel?.chatKey === chatKey
   return (
     <>
-      {err && <span className="max-w-40 truncate text-[11px] text-rascal-red" title={err}>{err}</span>}
       <button
         onClick={() => {
-          setErr(null)
+          void ensureNotifyPermission(true)
           if (joined) void getVoice()?.leaveChannel().catch(() => {})
           else {
             void getVoice()?.joinChannel(chatKey, title).then((e) => {
-              if (e) setErr(e)
+              if (e) toastError(translate(l, 'call.failed'), e)
             })
           }
         }}
@@ -471,6 +472,8 @@ function PendingFileCard({ file, onRemove }: { file: File; onRemove: () => void 
 }
 function ChatPanelInner({ chatKey }: { chatKey: string }) {
   const identity = useApp((s) => s.identity)
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
   const selectFriend = useApp((s) => s.selectFriend)
   const selectGroup = useApp((s) => s.selectGroup)
   const friends = useApp((s) => s.friends)
@@ -508,6 +511,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
   const [infoOpen, setInfoOpen] = useState(false)
   const [fileErr, setFileErr] = useState<string | null>(null)
   const [profileUid, setProfileUid] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
@@ -675,6 +679,15 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
   )
   useEffect(() => onDropFiles((files) => void onFiles(files)), [onFiles])
 
+  // Composer auto-grow: the textarea sizes to its content (1 line up to
+  // ~7 lines / 140px) instead of scrolling inside a single row.
+  useEffect(() => {
+    const el = textRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+  }, [draft])
+
   if (!identity) return null
   if (!friend && !group) return null
   const myId = identity.userId
@@ -689,7 +702,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
   // eslint-disable-next-line react/purity
   const typing = Date.now() - typingTs < 4000
   const typingLabel = isGroup ? (typingName || 'Someone') : (friend?.displayName ?? '')
-  const placeholder = `Message ${shortTitle}${online ? '' : ' (offline - will queue)'}`
+  const placeholder = translate(l, online ? 'composer.messageTo' : 'composer.messageToOffline', { name: shortTitle })
 
   async function send() {
     const text = draft.trim()
@@ -705,13 +718,13 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
       playSound('send')
       await api.sendTyping(chatKey, false).catch(() => {})
       if (text) await api.sendText(chatKey, text, replyTo).catch(() => toastError('Message not sent', 'Check your connection — queued messages retry automatically.'))
+      let firstFileErr: string | null = null
       for (const f of staged) {
         const err = await api.sendFile(chatKey, f, f.name, {})
-        if (err) {
-          setFileErr(`${f.name}: ${err}`)
-          break
-        }
+        // One bad file must not block the rest of the batch.
+        if (err && !firstFileErr) firstFileErr = `${f.name}: ${err}`
       }
+      if (firstFileErr) setFileErr(firstFileErr)
     } finally {
       sendingRef.current = false
     }
@@ -918,10 +931,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
                     setEditText(x.body)
                   }}
                   onProfile={setProfileUid}
-                  onDelete={(x) => {
-                    if (window.confirm('Delete this message for everyone?'))
-                      void api.sendDelete(chatKey, x.id).catch(() => toastError('Could not delete message', 'Try again in a moment.'))
-                  }}
+                  onDelete={(x) => setConfirmDeleteId(x.id)}
                 />
               </div>
             ))}
@@ -987,11 +997,23 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
               <PendingFileCard key={`${f.name}-${f.size}-${i}`} file={f} onRemove={() => setPending((prev) => prev.filter((_, j) => j !== i))} />
             ))}
           </div>
-        )}        <div className="flex flex-col gap-1 rounded-[16px] border border-rascal-line bg-rascal-panel p-2 pl-4 shadow-panel transition-[border-color,box-shadow] duration-200 focus-within:border-rascal-primary focus-within:shadow-[0_0_0_3px_var(--color-rascal-accent-soft)]">
+        )}
+        {/* Single-row pill composer (WhatsApp-style): attach inside the
+            start edge, auto-growing textarea, mic/send swap at the end. */}
+        <div className="flex items-end gap-1 rounded-[26px] border border-rascal-line bg-rascal-panel p-1.5 shadow-panel transition-[border-color,box-shadow] duration-200 focus-within:border-rascal-primary focus-within:shadow-[0_0_0_3px_var(--color-rascal-accent-soft)]">
           <input ref={fileRef} type="file" multiple data-testid="file-input" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
+          <button
+            onClick={() => fileRef.current?.click()}
+            title={translate(l, 'composer.attachTitle')}
+            aria-label={translate(l, 'composer.attachFiles')}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-rascal-muted transition-[background-color,color,transform] duration-150 hover:bg-rascal-el hover:text-rascal-text active:scale-95"
+          >
+            <Paperclip size={18} strokeWidth={1.75} />
+          </button>
           <textarea
             ref={textRef}
             data-testid="composer"
+            dir="auto"
             value={draft}
             onChange={(e) => onInput(e.target.value)}
             onPaste={onComposerPaste}
@@ -1002,41 +1024,46 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
               }
             }}
             rows={1}
-            placeholder={pending.length > 0 ? 'Add a message (optional) - Enter sends everything' : placeholder}
-            aria-label="Message"
-            className="max-h-[120px] w-full resize-none overflow-y-auto bg-transparent py-1.5 text-sm font-normal leading-[1.5] text-rascal-text outline-none placeholder:text-rascal-muted"
+            placeholder={pending.length > 0 ? translate(l, 'composer.addAMessage') : placeholder}
+            aria-label={translate(l, 'composer.messageTo', { name: shortTitle })}
+            className="max-h-[140px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-2 text-sm font-normal leading-[20px] text-rascal-text outline-none placeholder:text-rascal-muted"
           />
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              onClick={() => fileRef.current?.click()}
-              title="Attach files or images (staged until you press Send - E2EE, up to 100 MB)"
-              aria-label="Attach files"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
-            >
-              <Paperclip size={16} strokeWidth={1.75} />
-            </button>
-            <VoiceButton chatKey={chatKey} />
-            <button
-              onClick={() => setGifOpen(true)}
-              title="Send a GIF via Tenor (needs API key in Settings)"
-              aria-label="Send a GIF"
-              className="grid h-11 shrink-0 place-items-center rounded-md px-3 text-[11px] font-semibold text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
-            >
-              GIF
-            </button>
+          <button
+            onClick={() => setGifOpen(true)}
+            title="Send a GIF via Tenor (needs API key in Settings)"
+            aria-label="Send a GIF"
+            className="grid h-10 shrink-0 place-items-center rounded-full px-2.5 text-[11px] font-bold text-rascal-muted transition-[background-color,color,transform] duration-150 hover:bg-rascal-el hover:text-rascal-text active:scale-95"
+          >
+            GIF
+          </button>
+          {draft.trim() || pending.length > 0 ? (
             <button
               onClick={() => void send()}
-              disabled={!draft.trim() && pending.length === 0}
-              title="Send"
-              aria-label="Send"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-rascal-accent text-white transition-[background-color,color,transform] duration-150 enabled:hover:bg-rascal-primary enabled:hover:text-rascal-text enabled:active:scale-[0.94] disabled:opacity-40"
+              title={translate(l, 'common.send')}
+              aria-label={translate(l, 'common.send')}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rascal-accent text-white shadow-panel transition-[background-color,transform] duration-150 hover:bg-rascal-primary hover:text-rascal-text active:scale-90"
             >
-              <Send size={16} strokeWidth={2.5} />
+              <Send size={17} strokeWidth={2.5} className="translate-x-px rtl:-translate-x-px" />
             </button>
-          </div>
+          ) : (
+            <VoiceButton chatKey={chatKey} />
+          )}
         </div>
         {fileErr && <div className="mt-1 px-1 text-[11px] text-rascal-red">{fileErr}</div>}
       </div>
+      {confirmDeleteId && (
+        <ConfirmModal
+          title="Delete this message for everyone?"
+          confirmLabel={translate(l, 'common.remove')}
+          danger
+          onConfirm={() => {
+            const id = confirmDeleteId
+            setConfirmDeleteId(null)
+            void api.sendDelete(chatKey, id).catch(() => toastError('Could not delete message', 'Try again in a moment.'))
+          }}
+          onClose={() => setConfirmDeleteId(null)}
+        />
+      )}
       {profileUid && <ProfileModal userId={profileUid} onClose={() => setProfileUid(null)} />}
       {gifOpen && <GifPicker chatKey={chatKey} onClose={() => setGifOpen(false)} />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}

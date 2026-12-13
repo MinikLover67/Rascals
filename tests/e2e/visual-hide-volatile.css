@@ -7,6 +7,7 @@
 [data-volatile='timestamp'],
 [data-testid^='ping-chip-'],
 [data-testid='main-invite-code'],
-[data-testid='invite-code'] {
+[data-testid='invite-code'],
+[data-testid='toast'] {
   visibility: hidden !important;
 }

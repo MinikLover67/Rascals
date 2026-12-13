@@ -15,12 +15,15 @@ html = html.replace(
   /<link rel="stylesheet"[^>]*href="\.\/assets\/([^"]+)"[^>]*>/,
   (_, cssFile) => {
     let css = readFileSync(join(dist, 'assets', cssFile), 'utf8')
-    // Font urls come out as url(./Font.ttf) — relative to the CSS file,
-    // i.e. dist-single/assets/. Vite only rewrites the path, it does not
-    // inline files this large, so we do it here.
-    css = css.replace(/url\(\.?\/?([^)]+\.ttf)\)/g, (_, file) => {
+    // Font urls come out as url(./Font-<hash>.woff2) — relative to the CSS
+    // file, i.e. dist-single/assets/. Vite only rewrites the path, it does
+    // not inline files this large, so we do it here. (This used to match
+    // .ttf only; after the switch to .woff2 the web build silently fell
+    // back to system fonts and looked nothing like the desktop app.)
+    const FONT_MIME = { woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf' }
+    css = css.replace(/url\(\.?\/?([^)]+\.(woff2|woff|ttf|otf))\)/g, (_, file, ext) => {
       const font = readFileSync(join(dist, 'assets', file))
-      return `url(data:font/ttf;base64,${font.toString('base64')})`
+      return `url(data:${FONT_MIME[ext]};base64,${font.toString('base64')})`
     })
     return `<style>\n${css}\n</style>`
   },
@@ -36,7 +39,17 @@ html = html.replace(
   },
 )
 
-if (html.includes('/assets/') || /\.ttf\)/.test(html)) {
+// Favicon: inline it too, or the single file loses its icon off-host.
+html = html.replace(/<link rel="icon"[^>]*href="[^"]*favicon\.svg"[^>]*>/, () => {
+  const svg = readFileSync(join(dist, 'favicon.svg'))
+  return `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${svg.toString('base64')}">`
+})
+
+if (
+  /(?:src|href)="\.\/assets\//.test(html) ||
+  /url\(\.\//.test(html) ||
+  /\.(woff2|woff|ttf|otf)\)/.test(html)
+) {
   throw new Error('unresolved asset/font reference left in HTML — aborting')
 }
 

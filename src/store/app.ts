@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Identity } from '../lib/identity'
 import { shapeDisplayName, shortUid } from '../lib/format'
 import type { GMsg } from '../lib/p2p'
+import type { LangSetting } from '../lib/i18n'
 
 export interface Friend {
   userId: string
@@ -103,6 +104,8 @@ export interface Settings {
   bgBlur: number
   /** Which ASCII animation plays when bgMode = 'ascii'. */
   bgAscii: BgAsciiStyle
+  /** UI language: follow the system, or force English/Arabic (RTL). */
+  language: LangSetting
 }
 
 /** Chat/message sound events. */
@@ -125,7 +128,7 @@ export interface VoiceState {
     peerId: string // friend userId
     peerName: string
     outgoing: boolean
-    state: 'ringing' | 'active'
+    state: 'ringing' | 'connecting' | 'active'
     startedAt: number
   } | null
   /** Joined voice channel (group/channel chat key), if any. */
@@ -192,7 +195,12 @@ export interface Toast {
   /** chat to open on click (friend userId or g:groupId), if any */
   chatKey: string | null
   /** Success/error/info affordance for action confirmations. */
-  kind?: 'success' | 'error' | 'info'
+  kind?: 'success' | 'error' | 'info' | 'message' | 'call'
+  /** How many arrivals this stack entry represents (repeat collapse). */
+  count?: number
+  /** Optional action button (e.g. Undo on friend removal). */
+  actionLabel?: string
+  onAction?: () => void
   /** internal: arrival ts for double-fire dedupe */
   at?: number
 }
@@ -388,7 +396,8 @@ export const DEFAULT_PROFILE: UserProfile = {
  *  removed, so any persisted custom accent/theme/background value is ignored
  *  (other settings/backups data are preserved). */
 function shapeStoredSettings(raw: Partial<Settings>): Partial<Settings> {
-  return { ...raw, theme: 'light', accent: null, bgMode: 'standard' }
+  const language: LangSetting = raw.language === 'en' || raw.language === 'ar' ? raw.language : 'system'
+  return { ...raw, theme: 'light', accent: null, bgMode: 'standard', language }
 }
 
 export function shapeProfile(raw: unknown): UserProfile {
@@ -467,6 +476,7 @@ export const useApp = create<AppState>((set) => ({
     bgMode: 'standard' as const,
     bgBlur: 14,
     bgAscii: 'drift' as const,
+    language: 'system' as const,
     ...shapeStoredSettings(load<Partial<Settings>>(SETTINGS_KEY, {})),
     // Wallpaper: dedicated key, with a one-time migration from the old spot
     // inside the settings JSON (bgImage loaded above is legacy-only).
@@ -504,15 +514,28 @@ export const useApp = create<AppState>((set) => ({
   toasts: [],
   pushToast: (t) =>
     set((s) => {
+      const now = Date.now()
+      // Repeat arrivals for the same chat collapse into the existing entry
+      // with a count (3 new messages), instead of stacking or vanishing.
+      if (t.chatKey) {
+        const idx = s.toasts.findIndex(
+          (x) => x.chatKey === t.chatKey && now - (x.at ?? 0) < 10000,
+        )
+        if (idx >= 0) {
+          const next = [...s.toasts]
+          const cur = next[idx]
+          next[idx] = { ...t, id: cur.id, count: (cur.count ?? 1) + 1, at: now }
+          return { toasts: next }
+        }
+      }
       // No doubles: same title+body anywhere in the stack within 10 s.
       // (Live msg + history-offer races, targeted + broadcast friend-request
       // knocks ~5 s apart, and reconnect replays all land here.)
-      const now = Date.now()
       if (s.toasts.some((x) => x.title === t.title && x.body === t.body && now - (x.at ?? 0) < 10000)) {
         return s
       }
       return {
-        toasts: [...s.toasts.slice(-3), { ...t, id: `${now}-${Math.random().toString(36).slice(2)}`, at: now }],
+        toasts: [...s.toasts.slice(-3), { ...t, count: t.count ?? 1, id: `${now}-${Math.random().toString(36).slice(2)}`, at: now }],
       }
     }),
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),

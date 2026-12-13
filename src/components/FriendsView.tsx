@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MessageSquare, Star, UserPlus, X } from 'lucide-react'
 import { decodeInvite, encodeInvite } from '../lib/invite'
-import { toastError, toastInfo, toastSuccess } from '../lib/feedback'
+import { toastError, toastSuccess } from '../lib/feedback'
 import { acceptRequest, requestFriend, unfriend } from '../lib/session'
 import { unreadCount, useApp, type ChatMessage } from '../store/app'
 import { PeerAvatar, PeerName } from './Avatar'
 import LogoMark from './LogoMark'
 import PingChip from './PingChip'
 import ProfileModal from './ProfileModal'
+import ConfirmModal from './ConfirmModal'
+import { resolveLocale, translate } from '../lib/i18n'
 
 const ACTIVITY_CLASSES = ['bg-rascal-el', 'bg-rascal-primary/35', 'bg-rascal-primary/60', 'bg-rascal-primary/85', 'bg-rascal-accent']
 
@@ -86,6 +88,9 @@ export default function FriendsView() {
   const [busy, setBusy] = useState(false)
   const [profileUid, setProfileUid] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState<{ userId: string; name: string } | null>(null)
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
 
   // Sidebar "New chat" pill: open the add-friend input and focus it.
   useEffect(() => {
@@ -111,7 +116,7 @@ export default function FriendsView() {
   async function addFriend() {
     const parsed = decodeInvite(code.trim())
     if (!parsed) {
-      setError('That does not look like a Rascals invite code.')
+      setError(translate(l, 'friends.badInvite'))
       return
     }
     setBusy(true)
@@ -140,12 +145,27 @@ export default function FriendsView() {
   }
 
   function remove(userId: string, name: string) {
-    const label = [...name].length > 30 ? `${[...name].slice(0, 30).join('')}…` : name
-    if (window.confirm(`Remove ${label} as a friend? Chat history is kept.`)) {
-      void unfriend(userId)
-        .then(() => toastInfo('Friend removed', 'Chat history is kept. Re-add anytime from Recently removed.'))
-        .catch(() => toastError('Could not remove friend', 'Try again in a moment.'))
-    }
+    setConfirmRemove({ userId, name })
+  }
+
+  function doRemove() {
+    if (!confirmRemove) return
+    const { userId, name } = confirmRemove
+    setConfirmRemove(null)
+    void unfriend(userId)
+      .then(() => {
+        useApp.getState().pushToast({
+          title: translate(l, 'friends.removed'),
+          body: translate(l, 'friends.removedBody'),
+          chatKey: null,
+          kind: 'info',
+          actionLabel: translate(l, 'common.undo'),
+          onAction: () => {
+            void requestFriend(userId, name).catch(() => {})
+          },
+        })
+      })
+      .catch(() => toastError('Could not remove friend', 'Try again in a moment.'))
   }
 
   const tabCls = (active: boolean) =>
@@ -164,11 +184,12 @@ export default function FriendsView() {
         <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold">Friends</h1>
         <button
           onClick={() => setAdding((v) => !v)}
-          aria-label="Add friend"
-          title="Add friend"
-          className={actionCls}
+          aria-label={translate(l, 'friends.addFriend')}
+          title={translate(l, 'friends.addFriend')}
+          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white shadow-panel transition-[background-color,color,transform] duration-150 hover:bg-rascal-primary hover:text-rascal-text active:scale-[0.97]"
         >
-          {adding ? <X size={16} strokeWidth={1.75} /> : <UserPlus size={16} strokeWidth={1.75} />}
+          {adding ? <X size={14} strokeWidth={1.75} /> : <UserPlus size={14} strokeWidth={1.75} />}
+          <span className="hidden sm:inline">{translate(l, 'friends.addFriend')}</span>
         </button>
       </header>
 
@@ -179,7 +200,7 @@ export default function FriendsView() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void addFriend()}
-              placeholder="Paste a friend's invite code"
+              placeholder={translate(l, 'friends.pasteInvite')}
               data-testid="friends-add-input"
               className="min-w-0 flex-1 rounded-md border border-rascal-line bg-rascal-bg px-3 py-2 font-mono text-xs outline-none transition-colors focus:border-rascal-primary"
             />
@@ -254,7 +275,7 @@ export default function FriendsView() {
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && void addFriend()}
-                      placeholder="Paste an invite code"
+                      placeholder={translate(l, 'friends.pasteInvite')}
                       data-testid="friends-prompt-input"
                       autoComplete="off"
                       spellCheck={false}
@@ -300,10 +321,10 @@ export default function FriendsView() {
                     <div className="text-xs text-rascal-muted">{f.online ? 'Online' : 'Offline'}</div>
                   </div>
                   {unread > 0 && <span className="rounded-full bg-rascal-primary px-1.5 num text-[11px] font-semibold leading-[18px] text-rascal-text">{unread > 99 ? '99+' : unread}</span>}
-                  <button onClick={() => toggleFavorite(f.userId)} aria-label={fav ? 'Unfavorite' : 'Favorite'} title={fav ? 'Unfavorite' : 'Favorite (pin to top)'} className={`grid h-8 w-8 shrink-0 place-items-center rounded-md opacity-100 transition-opacity hover:bg-rascal-el group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-0 ${fav ? 'text-rascal-amber' : 'text-rascal-muted'}`}>
+                  <button onClick={() => toggleFavorite(f.userId)} aria-label={fav ? 'Unfavorite' : 'Favorite'} title={fav ? 'Unfavorite' : 'Favorite (pin to top)'} className={`grid h-8 w-8 shrink-0 place-items-center rounded-md opacity-100 transition-opacity hover:bg-rascal-el group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-60 ${fav ? 'text-rascal-amber sm:opacity-100' : 'text-rascal-muted'}`}>
                     <Star size={15} fill={fav ? 'currentColor' : 'none'} strokeWidth={1.75} />
                   </button>
-                  <button onClick={() => remove(f.userId, f.displayName)} aria-label="Remove friend" title="Remove friend" data-testid="remove-friend" className={`${actionCls} opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-0`}>
+                  <button onClick={() => remove(f.userId, f.displayName)} aria-label={translate(l, 'friends.remove')} title={translate(l, 'friends.remove')} data-testid="remove-friend" className={`${actionCls} opacity-100 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 sm:opacity-60 hover:!bg-rascal-red/10 hover:!text-rascal-red`}>
                     <X size={16} strokeWidth={1.75} />
                   </button>
                   <button onClick={() => selectFriend(f.userId)} aria-label={`Message ${f.displayName}`} className={actionCls}>
@@ -334,6 +355,19 @@ export default function FriendsView() {
           </div>
         )}
       </div>
+
+      {confirmRemove && (
+        <ConfirmModal
+          title={translate(l, 'friends.remove')}
+          body={translate(l, 'friends.removeConfirm', {
+            name: [...confirmRemove.name].length > 30 ? `${[...confirmRemove.name].slice(0, 30).join('')}…` : confirmRemove.name,
+          })}
+          confirmLabel={translate(l, 'common.remove')}
+          danger
+          onConfirm={doRemove}
+          onClose={() => setConfirmRemove(null)}
+        />
+      )}
 
       {profileUid && (
         <ProfileModal

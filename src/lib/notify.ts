@@ -34,17 +34,28 @@ export async function notifyUser(title: string, body: string): Promise<void> {
   }
 }
 
-/** Ask the OS for notification permission up front (desktop). Lazy asking
- * at first-message time can fail silently outside a user gesture. */
-export async function ensureNotifyPermission(): Promise<void> {
+/** Ask for notification permission. Desktop: up front at boot. Browser:
+ * only from a user gesture (`fromGesture`), because Chrome ignores or
+ * auto-denies permission prompts without user activation — the Settings
+ * notifications toggle passes true. */
+export async function ensureNotifyPermission(fromGesture = false): Promise<void> {
   try {
     if (!useApp.getState().settings.notifications) return
     const plugin = await import('@tauri-apps/plugin-notification')
     if (!(await plugin.isPermissionGranted())) {
       await plugin.requestPermission().catch(() => {})
     }
+    return
   } catch {
-    // browsers ask on first notify instead
+    // not Tauri — fall through to the browser path
+  }
+  if (
+    fromGesture &&
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    Notification.permission === 'default'
+  ) {
+    await Notification.requestPermission().catch(() => 'denied' as const)
   }
 }
 

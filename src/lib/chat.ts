@@ -18,6 +18,12 @@ import type {
 import { FILE_BATCH_MAX, FILE_BATCH_SIZE } from './p2p'
 import { useApp, type ChatMessage, type FileMeta } from '../store/app'
 import { getDmMailbox } from './dm-mailbox'
+import { toastError } from './feedback'
+import { resolveLocale, translate } from './i18n'
+
+function locale() {
+  return resolveLocale(useApp.getState().settings.language)
+}
 
 export interface FileContent {
   id: string
@@ -199,6 +205,8 @@ export interface ChatApi {
   sendFile: (friendId: string, blob: Blob, name: string, opts?: SendFileOpts) => Promise<string | null>
   /** Ask the peer to stream a file's chunks (used for resume). */
   requestFile: (friendId: string, fileId: string, fromSeq?: number) => Promise<void>
+  /** Re-stream an already-sent file's bytes (sender-side retry). */
+  resendFile: (friendId: string, fileId: string) => Promise<string | null>
   /** Ask a friend for their profile look (avatar/banner/theme/name style). */
   requestPeerProfile: (friendId: string) => Promise<void>
   /** Send a pairwise-encrypted control payload (group/server invites). */
@@ -481,6 +489,12 @@ export function bindChat(
       await putBlob(fileId, new Blob(bytes as BlobPart[], { type: msg.file.mime }))
       useApp.getState().markFileReady(fileId)
       incoming.delete(fileId)
+      // Tell the sender we hold the complete file (their card flips to done).
+      if (!msg.mine) {
+        void p2p()
+          ?.sendAction(friendId, 'fack', { v: 1, to: friendId, from: me, fileId })
+          .catch(() => {})
+      }
     } catch {
       // Corrupt assembly — keep the good chunks, resume from the first gap.
       const missing = lowestMissing(entry.parts, total)
@@ -668,8 +682,14 @@ export function bindChat(
         if (!blob) return
         // Only serve files that belong to a message in this chat.
         if (!findFileMessage(from, msg.fileId)?.file) return
-        await streamChunks(from, msg.fileId, blob, Math.max(0, msg.fromSeq | 0))
+        await streamChunks(from, msg.fileId, blob, Math.max(0, msg.fromSeq | 0)).catch(() => {})
       })()
+    },
+    onFileAck: (from, msg) => {
+      const meta = findFileMessage(from, msg.fileId)
+      if (!meta?.file || !meta.mine) return
+      const total = Math.max(1, Math.ceil(meta.file.size / CHUNK_BYTES))
+      useApp.getState().setFileProgress(msg.fileId, { total, received: total, ready: true, friendId: from })
     },
     onProfileGet: (from) => {
       // They opened our profile: answer with our look (best effort).
@@ -884,24 +904,29 @@ export function bindChat(
     },
   }
 
-  /** Stream (or re-stream) a file's E2EE chunks to a peer. */
+  /** Stream (or re-stream) a file's E2EE chunks to a peer.
+   *  onProgress reports chunks SENT so far (for the sender's progress bar).
+   *  Throws when the stream could not complete — callers surface that
+   *  instead of silently pretending the peer has the file. */
   async function streamChunks(
     friendId: string,
     fileId: string,
     blob: Blob,
     fromSeq = 0,
+    onProgress?: (sentChunks: number) => void,
   ): Promise<void> {
     const inst = p2p()
-    if (!inst) return
+    if (!inst) throw new Error('Chat not ready.')
     const key = await keyFor(friendId)
     const total = Math.max(1, Math.ceil(blob.size / CHUNK_BYTES))
+    let failed = false
     // Batched fast path when the peer announced v2: one sealed box per
     // FILE_BATCH_SIZE chunks (4× fewer crypto ops + messages). Legacy
     // per-chunk stream otherwise (mixed-version safe).
     const batched = inst.peerSupportsBatch(friendId)
     if (batched) {
       for (let s = fromSeq; s < total; s += FILE_BATCH_SIZE) {
-        if (inst.peerCount(friendId) === 0) break
+        if (inst.peerCount(friendId) === 0) { failed = true; break }
         const count = Math.min(FILE_BATCH_SIZE, total - s)
         const slice = blob.slice(s * CHUNK_BYTES, (s + count) * CHUNK_BYTES)
         const bytes = new Uint8Array(await slice.arrayBuffer())
@@ -918,19 +943,25 @@ export function bindChat(
             nonce,
             box,
           })
-          .catch(() => {})
+          .then(() => onProgress?.(Math.min(total, s + count)))
+          .catch(() => { failed = true })
+        if (failed) break
+        // Yield per batch: a 100 MB file is hundreds of seals/sends and the
+        // UI must stay alive (progress bar, cancel clicks) throughout.
+        if (s + count < total) await new Promise((r) => setTimeout(r, 0))
       }
+      if (failed) throw new Error('File stream interrupted.')
       return
     }
     for (let base = fromSeq; base < total; base += CHUNK_SEAL_AHEAD) {
-      if (inst.peerCount(friendId) === 0) break
+      if (inst.peerCount(friendId) === 0) { failed = true; break }
       // Seal the batch concurrently; sends stay in order on the wire.
       const end = Math.min(total, base + CHUNK_SEAL_AHEAD)
       const sealed = await Promise.all(
         Array.from({ length: end - base }, (_, i) => sealChunkAt(blob, key, base + i)),
       )
       for (let i = 0; i < sealed.length; i++) {
-        if (inst.peerCount(friendId) === 0) return
+        if (inst.peerCount(friendId) === 0) { failed = true; break }
         await inst
           .sendAction(friendId, 'fchunk', {
             v: 1,
@@ -942,11 +973,15 @@ export function bindChat(
             nonce: sealed[i].nonce,
             box: sealed[i].box,
           })
-          .catch(() => {})
+          .then(() => onProgress?.(base + i + 1))
+          .catch(() => { failed = true })
+        if (failed) break
       }
+      if (failed) break
       // Yield between batches so the receive path gets event-loop time.
       if (end < total) await new Promise((r) => setTimeout(r, 0))
     }
+    if (failed) throw new Error('File stream interrupted.')
   }
 
   async function makeThumb(blob: Blob): Promise<string | undefined> {
@@ -1096,18 +1131,46 @@ export function bindChat(
       },
     }
     const s = useApp.getState()
-    await putBlob(fileId, blob).catch(() => {})
+    try {
+      await putBlob(fileId, blob)
+    } catch {
+      return translate(locale(), 'files.saveFailed', { name: safeName })
+    }
     s.upsertMessage(m)
-    s.setFileProgress(fileId, {
-      total: Math.max(1, Math.ceil(blob.size / CHUNK_BYTES)),
-      received: 0,
-      ready: true,
-      friendId,
-    })
+    const total = Math.max(1, Math.ceil(blob.size / CHUNK_BYTES))
+    // ready=false until the receiver acks the assembled file ('fack') —
+    // the sender card shows honest uploading progress meanwhile.
+    s.setFileProgress(fileId, { total, received: 0, ready: false, friendId })
     if (await transmit(friendId, m)) {
       noteTransmitted(m.id)
       s.setStatus(friendId, m.id, 'sent')
-      await streamChunks(friendId, fileId, blob).catch(() => {})
+      await streamChunks(friendId, fileId, blob, 0, (sent) => {
+        if (sent % 8 === 0 || sent >= total) {
+          useApp.getState().setFileProgress(fileId, { total, received: sent, ready: false, friendId })
+        }
+      }).catch(() => {
+        toastError('File not sent', translate(locale(), 'files.sendFailed', { name: safeName }))
+      })
+    }
+    return null
+  }
+
+  async function resendFile(friendId: string, fileId: string): Promise<string | null> {
+    const meta = findFileMessage(friendId, fileId)
+    if (!meta?.file) return 'Unknown file.'
+    const inst = p2p()
+    if (!inst || inst.peerCount(friendId) === 0) return 'They are offline — this will send when they reconnect.'
+    const blob = await getBlob(fileId).catch(() => null)
+    if (!blob) return translate(locale(), 'files.saveFailed', { name: meta.file.name })
+    const total = Math.max(1, Math.ceil(blob.size / CHUNK_BYTES))
+    try {
+      await streamChunks(friendId, fileId, blob, 0, (sent) => {
+        if (sent % 8 === 0 || sent >= total) {
+          useApp.getState().setFileProgress(fileId, { total, received: sent, ready: false, friendId })
+        }
+      })
+    } catch {
+      return translate(locale(), 'files.sendFailed', { name: meta.file.name })
     }
     return null
   }
@@ -1312,8 +1375,16 @@ export function bindChat(
     for (const m of s.messages[friendId] ?? []) {
       if (!m.file || m.deleted) continue
       if (m.mine) {
-        const blob = await getBlob(m.file.id).catch(() => null)
-        if (blob) await streamChunks(friendId, m.file.id, blob).catch(() => {})
+        const fileId = m.file.id
+        const blob = await getBlob(fileId).catch(() => null)
+        if (blob) {
+          const total = Math.max(1, Math.ceil(blob.size / CHUNK_BYTES))
+          await streamChunks(friendId, fileId, blob, 0, (sent) => {
+            if (sent % 8 === 0 || sent >= total) {
+              useApp.getState().setFileProgress(fileId, { total, received: sent, ready: false, friendId })
+            }
+          }).catch(() => {})
+        }
       } else {
         const cur = useApp.getState().files[m.file.id]
         if (!cur?.ready) {
@@ -1395,6 +1466,7 @@ export function bindChat(
     sendPin,
     sendFile,
     requestFile,
+    resendFile,
     requestPeerProfile,
     sendCtrl,
     onInvite,

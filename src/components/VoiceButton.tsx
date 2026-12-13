@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Mic, Send, X } from 'lucide-react'
 import { chatFor } from '../lib/chatapi'
 import { fmtDuration } from '../lib/format'
+import { resolveLocale, translate } from '../lib/i18n'
+import { useApp } from '../store/app'
 import Waveform from './Waveform'
 import { RingLoader } from './Loaders'
 
@@ -21,6 +23,8 @@ function pickMime(): string {
 }
 
 export default function VoiceButton({ chatKey }: { chatKey: string }) {
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
   const [recording, setRecording] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -162,11 +166,11 @@ export default function VoiceButton({ chatKey }: { chatKey: string }) {
         <button
           onClick={() => void start()}
           disabled={busy}
-          title="Record a voice message"
-          aria-label="Record a voice message"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text disabled:opacity-40"
+          title={translate(l, 'composer.recordVoice')}
+          aria-label={translate(l, 'composer.recordVoice')}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-rascal-muted transition-[background-color,color,transform] duration-150 hover:bg-rascal-el hover:text-rascal-text active:scale-95 disabled:opacity-40"
         >
-          {busy ? <RingLoader /> : <Mic size={16} strokeWidth={1.75} />}
+          {busy ? <RingLoader /> : <Mic size={18} strokeWidth={1.75} />}
         </button>
         {error && <span className="mt-1 text-[11px] text-rascal-red">{error}</span>}
       </div>
@@ -174,23 +178,23 @@ export default function VoiceButton({ chatKey }: { chatKey: string }) {
   }
 
   return (
-    <div data-testid="voice-recording" className="flex items-center gap-2 rounded-xl border border-rascal-line bg-rascal-panel px-3 py-2">
+    <div data-testid="voice-recording" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
       <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rascal-accent" aria-hidden="true" />
       <span className="num shrink-0 font-mono text-sm">{fmtDuration(seconds)}</span>
       <Waveform liveLevels={levels} label="Recording level" />
       <button
         onClick={() => void stop(true)}
         disabled={busy}
-        aria-label="Send voice message"
-        title="Send voice message"
+        aria-label={translate(l, 'composer.sendVoiceNote')}
+        title={translate(l, 'composer.sendVoiceNote')}
         className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-rascal-accent text-white transition-colors hover:bg-rascal-primary hover:text-rascal-text disabled:opacity-40"
       >
         <Send size={14} strokeWidth={2.5} />
       </button>
       <button
         onClick={cancel}
-        aria-label="Discard recording"
-        title="Discard recording"
+        aria-label={translate(l, 'composer.discardRecording')}
+        title={translate(l, 'composer.discardRecording')}
         className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
       >
         <X size={16} strokeWidth={1.75} />

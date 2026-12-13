@@ -34,22 +34,26 @@
 }
 
 @theme {
-  --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  /* Instrument Sans covers Latin; the platform fallbacks carry Arabic (the
+     UI turns RTL under ar, and glyphs resolve per-script). */
+  --font-sans: "Instrument Sans", "Segoe UI", system-ui, -apple-system, Tahoma, sans-serif;
 
-  /* Exact light palette from the approved HTML prototype. Dark mode is gone. */
-  --color-rascal-bg: #f2f4f2;
+  /* Light palette reskinned toward the WhatsApp reference tokens (wall,
+     panel, dividers, green accent family) while keeping Rascals' deeper
+     brand green for text contrast. Dark mode is gone. */
+  --color-rascal-bg: #f0efeb;
   --color-rascal-panel: #ffffff;
   --color-rascal-side: #ffffff;
   --color-rascal-el: #e9ecef;
-  --color-rascal-chat: #f2f4f2;
+  --color-rascal-chat: #f0efeb;
   --color-rascal-rail: #ffffff;
-  --color-rascal-line: #e6e6e6;
+  --color-rascal-line: #e5e5e5;
   --color-rascal-text: #0f0d0c;
   --color-rascal-dim: #484743;
   --color-rascal-muted: #6b6862;
   --color-rascal-accent: #255a41;
   --color-rascal-accent-text: #255a41;
-  --color-rascal-accent-soft: #e9f6fe;
+  --color-rascal-accent-soft: #e7f6ec;
   --color-rascal-primary: #80c776;
   --color-rascal-green: #80c776;
   --color-rascal-amber: #faad14;
@@ -62,19 +66,19 @@
 }
 
 [data-theme='light'] {
-  --color-rascal-bg: #f2f4f2;
+  --color-rascal-bg: #f0efeb;
   --color-rascal-panel: #ffffff;
   --color-rascal-side: #ffffff;
   --color-rascal-el: #e9ecef;
-  --color-rascal-chat: #f2f4f2;
+  --color-rascal-chat: #f0efeb;
   --color-rascal-rail: #ffffff;
-  --color-rascal-line: #e6e6e6;
+  --color-rascal-line: #e5e5e5;
   --color-rascal-text: #0f0d0c;
   --color-rascal-dim: #484743;
   --color-rascal-muted: #6b6862;
   --color-rascal-accent: #255a41;
   --color-rascal-accent-text: #255a41;
-  --color-rascal-accent-soft: #e9f6fe;
+  --color-rascal-accent-soft: #e7f6ec;
   --color-rascal-primary: #80c776;
   --color-rascal-green: #80c776;
   --color-rascal-amber: #faad14;
@@ -280,6 +284,22 @@ button.bg-rascal-accent {
   animation: card-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Toast entrance + message-row settle: same restrained ease, no bounce. */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.toast-in {
+  animation: toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.msg-in {
+  animation: msg-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Reduced motion: no slides/springs — short cross-fades instead (Apple HIG). */
 @keyframes card-pop-fade {
   from { opacity: 0; }
@@ -294,6 +314,10 @@ button.bg-rascal-accent {
     transition-duration: 0.01ms !important;
   }
   .card-pop {
+    animation: card-pop-fade 0.12s ease both !important;
+  }
+  .toast-in,
+  .msg-in {
     animation: card-pop-fade 0.12s ease both !important;
   }
 }

@@ -1,6 +1,10 @@
 import { useState } from 'react'
-import { Copy, Plus, Search, Settings, Users } from 'lucide-react'
+import { Check, Copy, MoreHorizontal, Plus, Search, Settings, UserMinus, Users } from 'lucide-react'
 import { encodeInvite } from '../lib/invite'
+import { requestFriend, unfriend } from '../lib/session'
+import { toastError } from '../lib/feedback'
+import { resolveLocale, translate } from '../lib/i18n'
+import ConfirmModal from './ConfirmModal'
 import { useApp, unreadCount } from '../store/app'
 import Avatar, { PeerAvatar, PeerName } from './Avatar'
 import { ConnectionHealth } from './ConnectionHealth'
@@ -34,6 +38,10 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
   const [profileOpen, setProfileOpen] = useState(false)
   const [customizing, setCustomizing] = useState(false)
   const [peerProfileUid, setPeerProfileUid] = useState<string | null>(null)
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [confirmRemove, setConfirmRemove] = useState<{ userId: string; name: string } | null>(null)
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
 
   if (!identity) return null
   const myCode = encodeInvite(identity.userId, identity.name)
@@ -47,6 +55,27 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
     onNavigate?.()
     // FriendsView (the listener) may mount only after navigation on mobile.
     window.setTimeout(() => window.dispatchEvent(new CustomEvent('rascals:new-chat')), 0)
+  }
+
+  function doRemove() {
+    if (!confirmRemove) return
+    const { userId, name } = confirmRemove
+    setConfirmRemove(null)
+    setMenuFor(null)
+    void unfriend(userId)
+      .then(() => {
+        useApp.getState().pushToast({
+          title: translate(l, 'friends.removed'),
+          body: translate(l, 'friends.removedBody'),
+          chatKey: null,
+          kind: 'info',
+          actionLabel: translate(l, 'common.undo'),
+          onAction: () => {
+            void requestFriend(userId, name).catch(() => {})
+          },
+        })
+      })
+      .catch(() => toastError('Could not remove friend', 'Try again in a moment.'))
   }
 
   async function copyCode() {
@@ -126,7 +155,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
             <div
               key={f.userId}
               data-testid="dm-row"
-              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors max-sm:min-h-14 ${
+              className={`group relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors max-sm:min-h-14 ${
                 active
                   ? 'bg-rascal-accent-soft font-medium text-rascal-accent-text'
                   : 'text-rascal-dim hover:bg-rascal-el hover:text-rascal-text'
@@ -136,8 +165,8 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
                 type="button"
                 onClick={() => setPeerProfileUid(f.userId)}
                 aria-label={`View ${f.displayName} profile`}
-                title="View profile"
-                className="relative shrink-0 rounded-full"
+                title={translate(l, 'friends.viewProfile')}
+                className="relative shrink-0 rounded-full transition-shadow hover:shadow-[0_0_0_2px_var(--color-rascal-primary)]"
               >
                 <PeerAvatar userId={f.userId} name={f.displayName} size={22} />
                 <span
@@ -162,6 +191,44 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() => setMenuFor(menuFor === f.userId ? null : f.userId)}
+                aria-label={`More actions for ${f.displayName}`}
+                title="More actions"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-rascal-muted transition-[background-color,color,opacity] hover:bg-rascal-panel hover:text-rascal-text opacity-60 group-hover:opacity-100 focus-visible:opacity-100 max-sm:opacity-100"
+              >
+                <MoreHorizontal size={15} />
+              </button>
+              {menuFor === f.userId && (
+                <div className="card-pop absolute end-2 top-full z-30 mt-1 w-48 rounded-xl border border-rascal-line bg-rascal-panel p-1 shadow-panel" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-rascal-text transition-colors hover:bg-rascal-el"
+                    onClick={() => {
+                      setMenuFor(null)
+                      setPeerProfileUid(f.userId)
+                    }}
+                  >
+                    <Users size={14} className="text-rascal-muted" />
+                    {translate(l, 'friends.viewProfile')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="dm-remove-friend"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-rascal-red transition-colors hover:bg-rascal-red/10"
+                    onClick={() => {
+                      setMenuFor(null)
+                      setConfirmRemove({ userId: f.userId, name: f.displayName })
+                    }}
+                  >
+                    <UserMinus size={14} />
+                    {translate(l, 'common.remove')} {f.displayName}
+                  </button>
+                </div>
+              )}
             </div>
           )
         })}
@@ -183,17 +250,15 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
         >
           <span data-testid="invite-code" className="min-w-0 flex-1 truncate font-mono">{showCode ? myCode : 'Invite code'}</span>
         </button>
-        {showCode && (
-          <button
-            onClick={() => void copyCode()}
-            data-testid="invite-copy"
-            aria-label={copied ? 'Copied' : 'Copy invite code'}
-            title={copied ? 'Copied' : 'Copy invite code'}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text"
-          >
-            {copied ? <Copy size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
-          </button>
-        )}
+        <button
+          onClick={() => void copyCode()}
+          data-testid="invite-copy"
+          aria-label={copied ? 'Copied' : 'Copy invite code'}
+          title={copied ? 'Copied' : 'Copy invite code'}
+          className={`grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors ${copied ? 'text-rascal-accent-text' : 'text-rascal-muted hover:bg-rascal-el hover:text-rascal-text'}`}
+        >
+          {copied ? <Check size={16} strokeWidth={2} /> : <Copy size={16} strokeWidth={1.75} />}
+        </button>
       </div>
 
       <div className={`${mobile ? 'hidden' : 'flex'} shrink-0 items-center gap-2.5 border-t border-rascal-line bg-rascal-panel px-3 py-2.5`}>
@@ -220,6 +285,16 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
         </button>
       </div>
 
+      {confirmRemove && (
+        <ConfirmModal
+          title={translate(l, 'friends.remove')}
+          body={translate(l, 'friends.removeConfirm', { name: confirmRemove.name })}
+          confirmLabel={translate(l, 'common.remove')}
+          danger
+          onConfirm={doRemove}
+          onClose={() => setConfirmRemove(null)}
+        />
+      )}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {profileOpen && (
         <ProfileModal

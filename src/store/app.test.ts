@@ -63,3 +63,35 @@ describe('upsertRequest direction guard', () => {
     expect(useApp.getState().requests).toHaveLength(0)
   })
 })
+
+describe('pushToast repeat collapse', () => {
+  beforeEach(() => {
+    useApp.setState({ toasts: [] })
+  })
+
+  it('collapses repeat arrivals for one chat into a counted entry', () => {
+    const s = useApp.getState()
+    s.pushToast({ title: 'Aria', body: 'one', chatKey: 'peerA', kind: 'message' })
+    s.pushToast({ title: 'Aria', body: 'two', chatKey: 'peerA', kind: 'message' })
+    s.pushToast({ title: 'Aria', body: 'three', chatKey: 'peerA', kind: 'message' })
+    const toasts = useApp.getState().toasts
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0].count).toBe(3)
+    expect(toasts[0].body).toBe('three')
+  })
+
+  it('keeps different chats as separate entries and caps the stack', () => {
+    const s = useApp.getState()
+    for (const id of ['a', 'b', 'c', 'd', 'e']) {
+      s.pushToast({ title: id, body: id, chatKey: id, kind: 'message' })
+    }
+    expect(useApp.getState().toasts.length).toBeLessThanOrEqual(4)
+  })
+
+  it('still dedupes identical chat-less toasts within the window', () => {
+    const s = useApp.getState()
+    s.pushToast({ title: 'Saved', body: 'ok', chatKey: null, kind: 'success' })
+    s.pushToast({ title: 'Saved', body: 'ok', chatKey: null, kind: 'success' })
+    expect(useApp.getState().toasts).toHaveLength(1)
+  })
+})
