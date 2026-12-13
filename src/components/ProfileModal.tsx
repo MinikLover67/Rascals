@@ -205,7 +205,7 @@ export default function ProfileModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={onClose}
     >
-      <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+      <div className="card-pop w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
         <ProfileCard
           name={name}
           styleId={styleId}

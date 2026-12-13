@@ -100,7 +100,7 @@ export default function ConnectionDoctor() {
       <button
         onClick={() => setOpen((v) => !v)}
         data-testid="doctor-toggle"
-        className="flex w-full items-center gap-2 rounded-md bg-rascal-accent px-2 py-1.5 text-left text-xs font-semibold text-white hover:brightness-110"
+        className="flex w-full items-center gap-2 rounded-md bg-rascal-accent px-2 py-1.5 text-start text-xs font-semibold text-white hover:brightness-110"
         title="Diagnose why invites or friends aren't connecting"
       >
         <Activity className="h-3.5 w-3.5 shrink-0" />
@@ -121,7 +121,7 @@ export default function ConnectionDoctor() {
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-rascal-dim">{f.detail}</p>
               {f.steps.length > 0 && (
-                <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-rascal-dim">
+                <ol className="mt-1.5 list-decimal space-y-1 ps-4 text-[11px] leading-relaxed text-rascal-dim">
                   {f.steps.map((s, j) => (
                     <li key={j}>{s}</li>
                   ))}

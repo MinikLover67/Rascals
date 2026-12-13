@@ -152,7 +152,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-0 sm:p-3" onClick={handleClose}>
-      <div className="relative flex h-[100dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-none border border-rascal-line bg-rascal-panel sm:h-[88vh] sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="card-pop relative flex h-[100dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-none border border-rascal-line bg-rascal-panel sm:h-[88vh] sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-center gap-2 border-b border-rascal-line px-5 py-3">
           <h2 className="text-base font-semibold">Customize profile</h2>
           <span className="flex-1" />
@@ -230,7 +230,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
                 {THEME_PRESETS.map((t) => {
                   const active = draft.themePrimary.toLowerCase() === t.from && draft.themeAccent.toLowerCase() === t.to
                   return (
-                    <button key={t.label} onClick={() => setDraft((d) => ({ ...d, themePrimary: t.from, themeAccent: t.to }))} aria-label={`Theme ${t.label}`} aria-pressed={active} className="group text-left">
+                    <button key={t.label} onClick={() => setDraft((d) => ({ ...d, themePrimary: t.from, themeAccent: t.to }))} aria-label={`Theme ${t.label}`} aria-pressed={active} className="group text-start">
                       <span className={`block h-10 rounded-md transition-shadow ${active ? 'ring-2 ring-rascal-accent' : 'group-hover:ring-2 group-hover:ring-rascal-line'}`} style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }} />
                       <span className="mt-1.5 block text-xs text-rascal-dim">{t.label}</span>
                     </button>
@@ -242,7 +242,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
             <Section icon={Type} title="Name style" hint="How your name renders everywhere.">
               <div className="grid grid-cols-3 gap-1 px-2 py-2">
                 {NAME_STYLES.filter((s) => NAME_STYLE_IDS.includes(s.id)).map((s) => (
-                  <button key={s.id} onClick={() => setDraft((d) => ({ ...d, nameStyle: s.id }))} title={s.label} aria-pressed={draft.nameStyle === s.id} className={`rounded-md px-3 py-2.5 text-left transition-colors ${draft.nameStyle === s.id ? 'bg-rascal-accent-soft font-semibold text-rascal-accent-text' : 'text-rascal-dim hover:bg-rascal-panel hover:text-rascal-text'}`}>
+                  <button key={s.id} onClick={() => setDraft((d) => ({ ...d, nameStyle: s.id }))} title={s.label} aria-pressed={draft.nameStyle === s.id} className={`rounded-md px-3 py-2.5 text-start transition-colors ${draft.nameStyle === s.id ? 'bg-rascal-accent-soft font-semibold text-rascal-accent-text' : 'text-rascal-dim hover:bg-rascal-panel hover:text-rascal-text'}`}>
                     <span style={nameStyleProps(s.id)} className="block text-base font-semibold leading-tight">Aa</span>
                     <span className="mt-0.5 block text-xs">{s.label}</span>
                   </button>
@@ -268,7 +268,7 @@ export default function CustomizeModal({ onClose }: { onClose: () => void }) {
           <button onClick={save} disabled={busy || !dirty} data-testid="customize-save" className="rounded-md bg-rascal-accent px-3 py-1.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40">{savedFlash ? 'Saved' : 'Save'}</button>
         </div>
         {savedFlash && !dirty && (
-          <div className="pointer-events-none absolute bottom-16 right-4 z-10 flex items-center gap-1.5 rounded-md bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white">
+          <div className="pointer-events-none absolute bottom-16 end-4 z-10 flex items-center gap-1.5 rounded-md bg-rascal-accent px-3 py-1.5 text-xs font-semibold text-white">
             <Check size={13} strokeWidth={2.5} /> Saved
           </div>
         )}

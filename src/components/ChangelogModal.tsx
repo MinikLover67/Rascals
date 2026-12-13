@@ -32,7 +32,7 @@ export default function ChangelogModal({ appVersion }: { appVersion: string }) {
       data-testid="changelog-overlay"
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-rascal-line bg-rascal-panel"
+        className="card-pop flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-rascal-line bg-rascal-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-rascal-line px-5 py-3">

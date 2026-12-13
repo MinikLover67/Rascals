@@ -51,7 +51,7 @@ export default function GroupsPanel({ onNavigate, query = '' }: { onNavigate?: (
               <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-rascal-el text-[9px] font-semibold text-rascal-dim">
                 {g.name.slice(0, 2).toUpperCase()}
               </span>
-              <span className="min-w-0 flex-1 truncate text-left">{g.name}</span>
+              <span className="min-w-0 flex-1 truncate text-start">{g.name}</span>
               {unread > 0 ? (
                 <span className="rounded-full bg-rascal-primary px-1.5 num text-[11px] font-semibold leading-[18px] text-rascal-text">
                   {unread > 99 ? '99+' : unread}

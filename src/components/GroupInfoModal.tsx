@@ -65,7 +65,7 @@ export default function GroupInfoModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div
-        className="w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-5"
+        className="card-pop w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -86,13 +86,13 @@ export default function GroupInfoModal({
                 onClick={() => setProfileUid(uid)}
                 aria-label={`View ${nameOf(uid)} profile`}
                 title="View profile"
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start"
               >
                 <PeerAvatar userId={uid} name={nameOf(uid)} size={28} />
                 <span className="truncate text-sm">
                 {nameOf(uid)}
                 {uid === group.creator && (
-                  <span className="ml-2 rounded bg-rascal-accent/25 px-1.5 py-0.5 text-[11px] text-rascal-accent-text">
+                  <span className="ms-2 rounded bg-rascal-accent/25 px-1.5 py-0.5 text-[11px] text-rascal-accent-text">
                     admin
                   </span>
                 )}

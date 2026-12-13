@@ -327,7 +327,7 @@ export default function FriendsView() {
               </p>
               {friends.length === 0 && (
                 <>
-                  <div className="mt-5 flex items-center gap-2 rounded-[16px] border border-rascal-line bg-rascal-bg py-1.5 pl-4 pr-1.5 shadow-panel transition-[border-color,box-shadow] duration-200 focus-within:border-rascal-primary focus-within:shadow-[0_0_0_3px_var(--color-rascal-accent-soft)]">
+                  <div className="mt-5 flex items-center gap-2 rounded-[16px] border border-rascal-line bg-rascal-bg py-1.5 ps-4 pe-1.5 shadow-panel transition-[border-color,box-shadow] duration-200 focus-within:border-rascal-primary focus-within:shadow-[0_0_0_3px_var(--color-rascal-accent-soft)]">
                     <UserPlus size={16} strokeWidth={1.75} className="shrink-0 text-rascal-muted" aria-hidden="true" />
                     <label className="sr-only" htmlFor="rascals-prompt-code">Friend invite code</label>
                     <input
@@ -371,7 +371,7 @@ export default function FriendsView() {
                 <div key={f.userId} data-testid="friend-row" className="group flex items-center gap-3 rounded-[10px] px-3 py-2.5 transition-colors hover:bg-rascal-panel max-sm:min-h-11">
                   <button onClick={() => setProfileUid(f.userId)} aria-label={`View ${f.displayName} profile`} title="View profile" className="relative shrink-0 rounded-full transition-shadow duration-150 hover:shadow-[0_0_0_2px_var(--color-rascal-primary)] focus-visible:shadow-[0_0_0_2px_var(--color-rascal-primary)]">
                     <PeerAvatar userId={f.userId} name={f.displayName} size={32} />
-                    <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-rascal-chat ${f.online ? 'bg-rascal-primary' : 'bg-rascal-muted'}`} />
+                    <span className={`absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full border-2 border-rascal-chat ${f.online ? 'bg-rascal-primary' : 'bg-rascal-muted'}`} />
                   </button>
                   <div className="min-w-0 flex-1" onClick={() => selectFriend(f.userId)}>
                     <div className="flex cursor-pointer items-center gap-2 truncate text-sm font-medium">

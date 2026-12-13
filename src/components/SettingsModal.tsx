@@ -119,7 +119,7 @@ function Switch({
       }`}
     >
       <span
-        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform duration-200 ${on ? 'translate-x-[22px]' : ''}`}
+        className={`absolute start-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform duration-200 ${on ? 'translate-x-[22px] rtl:-translate-x-[22px]' : ''}`}
       />
     </button>
   )
@@ -272,7 +272,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
-        className="flex h-[100dvh] max-h-none w-full max-w-5xl flex-col overflow-hidden rounded-none border border-rascal-line bg-rascal-panel shadow-raised sm:h-auto sm:max-h-[88vh] sm:flex-row sm:rounded-2xl"
+        className="card-pop flex h-[100dvh] max-h-none w-full max-w-5xl flex-col overflow-hidden rounded-none border border-rascal-line bg-rascal-panel shadow-raised sm:h-auto sm:max-h-[88vh] sm:flex-row sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <nav className="flex w-full shrink-0 gap-2 overflow-x-auto border-b border-rascal-line p-3 scroll-thin sm:w-60 sm:flex-col sm:overflow-y-auto sm:gap-0 sm:border-b-0 sm:border-r">
@@ -287,7 +287,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   <button
                     key={id}
                     onClick={() => setSection(id)}
-                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-left text-sm transition-colors sm:w-full sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 sm:whitespace-normal ${
+                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-start text-sm transition-colors sm:w-full sm:gap-3 sm:rounded-xl sm:px-3 sm:py-2.5 sm:whitespace-normal ${
                       active
                         ? 'bg-rascal-accent-soft font-semibold text-rascal-accent-text'
                         : 'text-rascal-dim hover:bg-rascal-side hover:text-rascal-text'
@@ -358,7 +358,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                       <div key={ev.id} className="flex items-center gap-1 rounded-md px-2 py-1 hover:bg-rascal-el">
                         <span className="flex-1 text-xs">
                           {ev.label}
-                          {custom && <span className="ml-2 text-[11px] text-rascal-accent-text">custom</span>}
+                          {custom && <span className="ms-2 text-[11px] text-rascal-accent-text">custom</span>}
                         </span>
                         <button
                           onClick={() => playSound(ev.id)}
@@ -994,7 +994,7 @@ function PhonePairCard() {
                     Done — account copied to your phone.
                   </p>
                 )}
-                <ol className="list-decimal space-y-1 pl-4 text-[11px] text-rascal-dim">
+                <ol className="list-decimal space-y-1 ps-4 text-[11px] text-rascal-dim">
                   <li>Point your phone's camera at the QR — pairing arms itself.</li>
                   <li>
                     The phone chooses: take this computer's account, or set up
@@ -1335,11 +1335,11 @@ function ProfileSection() {
       </div>
       <button
         onClick={() => setFeedbackOpen(true)}
-        className="mt-3 flex w-full items-center gap-2 rounded-lg border border-rascal-line px-3 py-2.5 text-left text-xs font-semibold text-rascal-text transition-colors hover:bg-rascal-el"
+        className="mt-3 flex w-full items-center gap-2 rounded-lg border border-rascal-line px-3 py-2.5 text-start text-xs font-semibold text-rascal-text transition-colors hover:bg-rascal-el"
       >
         <MessageSquare size={14} strokeWidth={1.75} />
         Send feedback
-        <span className="flex-1 text-right text-[11px] font-normal text-rascal-muted">Copy or download a report</span>
+        <span className="flex-1 text-end text-[11px] font-normal text-rascal-muted">Copy or download a report</span>
       </button>
       {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}      {backup && (
         <div>

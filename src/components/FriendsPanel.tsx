@@ -102,7 +102,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
             New chat
           </button>
           <div className="relative mt-2">
-            <Search size={16} strokeWidth={1.75} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-rascal-muted" aria-hidden="true" />
+            <Search size={16} strokeWidth={1.75} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-rascal-muted" aria-hidden="true" />
             <label className="sr-only" htmlFor="rascals-sidebar-search">Search conversations</label>
             <input
               id="rascals-sidebar-search"
@@ -114,7 +114,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
               data-testid="sidebar-search"
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-lg border border-rascal-line bg-rascal-panel/80 py-1.5 pl-8 pr-3 text-[13px] outline-none transition-colors placeholder:text-rascal-muted focus:border-rascal-primary"
+              className="w-full rounded-lg border border-rascal-line bg-rascal-panel/80 py-1.5 ps-8 pe-3 text-[13px] outline-none transition-colors placeholder:text-rascal-muted focus:border-rascal-primary"
             />
           </div>
         </div>
@@ -170,7 +170,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
               >
                 <PeerAvatar userId={f.userId} name={f.displayName} size={22} />
                 <span
-                  className={`absolute -bottom-px -right-px h-2 w-2 rounded-full border-[1.5px] border-rascal-panel ${
+                  className={`absolute -bottom-px -end-px h-2 w-2 rounded-full border-[1.5px] border-rascal-panel ${
                     f.online ? 'bg-rascal-primary' : 'bg-rascal-muted'
                   }`}
                   aria-hidden="true"
@@ -182,7 +182,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
                   selectFriend(f.userId)
                   onNavigate?.()
                 }}
-                className="min-w-0 flex-1 truncate text-left"
+                className="min-w-0 flex-1 truncate text-start"
               >
                 <PeerName userId={f.userId} name={f.displayName} />
               </button>
@@ -205,7 +205,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
                   <button
                     type="button"
                     role="menuitem"
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-rascal-text transition-colors hover:bg-rascal-el"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-[13px] text-rascal-text transition-colors hover:bg-rascal-el"
                     onClick={() => {
                       setMenuFor(null)
                       setPeerProfileUid(f.userId)
@@ -218,7 +218,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
                     type="button"
                     role="menuitem"
                     data-testid="dm-remove-friend"
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-rascal-red transition-colors hover:bg-rascal-red/10"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-[13px] text-rascal-red transition-colors hover:bg-rascal-red/10"
                     onClick={() => {
                       setMenuFor(null)
                       setConfirmRemove({ userId: f.userId, name: f.displayName })
@@ -246,7 +246,7 @@ export default function FriendsPanel({ onNavigate, mobile = false }: { onNavigat
         <button
           onClick={() => setShowCode((v) => !v)}
           data-testid="show-code"
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left text-[12px] text-rascal-muted transition-colors hover:text-rascal-text"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start text-[12px] text-rascal-muted transition-colors hover:text-rascal-text"
         >
           <span data-testid="invite-code" className="min-w-0 flex-1 truncate font-mono">{showCode ? myCode : 'Invite code'}</span>
         </button>

@@ -35,7 +35,7 @@ export default function ProfileCard({
   return (
     <div data-testid={testId} className="relative overflow-hidden rounded-2xl border border-rascal-line bg-rascal-panel shadow-panel">
       <div className="h-24 w-full bg-rascal-rail" style={bannerStyle} />
-      {headerAction && <div className="absolute right-2 top-2">{headerAction}</div>}
+      {headerAction && <div className="absolute end-2 top-2">{headerAction}</div>}
       <div
         className="px-4 pb-4"
         style={{ background: `linear-gradient(180deg, ${primary}, ${accent})`, color: inkOnGradient(primary, accent) }}

@@ -87,7 +87,7 @@ export default function GifPicker({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-rascal-line bg-rascal-panel p-4"
+        className="card-pop w-full max-w-lg rounded-2xl border border-rascal-line bg-rascal-panel p-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

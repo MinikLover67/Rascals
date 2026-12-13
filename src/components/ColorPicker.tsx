@@ -204,7 +204,7 @@ export default function ColorPicker({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="ml-auto rounded-md p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
+              className="ms-auto rounded-md p-1.5 text-rascal-dim hover:bg-rascal-el hover:text-rascal-text"
               aria-label="Close color picker"
             >
               <X size={14} />

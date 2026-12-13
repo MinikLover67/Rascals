@@ -43,7 +43,7 @@ export default function ServerSettingsModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-rascal-line bg-rascal-panel p-5"
+        className="card-pop flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-rascal-line bg-rascal-panel p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -157,7 +157,7 @@ export default function ServerSettingsModal({
                 <div key={uid} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-rascal-el">
                   <span className="flex-1 truncate text-sm">
                     {nameOf(uid)}
-                    <span className="ml-2 rounded bg-rascal-el px-1.5 py-0.5 text-[11px] text-rascal-dim">{role}</span>
+                    <span className="ms-2 rounded bg-rascal-el px-1.5 py-0.5 text-[11px] text-rascal-dim">{role}</span>
                   </span>
                   {isOwner && uid !== server.creator && (
                     <select
@@ -247,7 +247,7 @@ function ChannelRow({
         <span className="text-rascal-dim">#</span>
         <span className="min-w-0 flex-1 truncate text-sm">
           {name}
-          {topic && <span className="ml-2 truncate text-[11px] text-rascal-dim">{topic}</span>}
+          {topic && <span className="ms-2 truncate text-[11px] text-rascal-dim">{topic}</span>}
         </span>
         {canManage && (
           <>

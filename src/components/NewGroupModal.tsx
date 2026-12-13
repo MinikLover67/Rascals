@@ -40,7 +40,7 @@ export default function NewGroupModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div
-        className="w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-5"
+        className="card-pop w-full max-w-md rounded-2xl border border-rascal-line bg-rascal-panel p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

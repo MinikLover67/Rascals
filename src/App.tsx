@@ -297,7 +297,7 @@ function MobileProfile() {
             setCopied(true)
             window.setTimeout(() => setCopied(false), 1500)
           }}
-          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-rascal-el active:scale-[.99]"
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-3 text-start text-sm font-medium hover:bg-rascal-el active:scale-[.99]"
         >
           Invite code
           <span data-testid="invite-code" className="min-w-0 truncate font-mono text-[11px] text-rascal-muted">{encodeInvite(identity.userId, identity.name)}</span>
@@ -732,7 +732,7 @@ export default function App() {
         </div>
       )}
       {dropHint && (
-        <div className="toast-in absolute bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold shadow-panel" role="status">
+        <div className="toast-in absolute bottom-16 start-1/2 z-50 -translate-x-1/2 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold shadow-panel rtl:translate-x-1/2" role="status">
           Open a chat first — then drop files anywhere to send them
         </div>
       )}
@@ -811,7 +811,7 @@ export default function App() {
           {pcArmed && (
             <div
               data-testid="pair-available-banner"
-              className="absolute left-1/2 top-4 z-50 -translate-x-1/2 rounded-xl border border-rascal-line bg-rascal-panel px-4 py-2 text-center text-xs font-semibold text-rascal-text shadow-panel"
+              className="absolute start-1/2 top-4 z-50 -translate-x-1/2 rtl:translate-x-1/2 rounded-xl border border-rascal-line bg-rascal-panel px-4 py-2 text-center text-xs font-semibold text-rascal-text shadow-panel"
             >
               Your computer is ready to pair — scan the QR on the PC screen.
             </div>

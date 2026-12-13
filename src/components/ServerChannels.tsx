@@ -86,7 +86,7 @@ export default function ServerChannels({
                 onNavigate?.()
               }}
               title={c.topic || c.name}
-              className={`flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-sm transition-colors ${
+              className={`flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-start text-sm transition-colors ${
                 active
                   ? 'bg-rascal-accent-soft font-medium text-rascal-accent-text'
                   : 'text-rascal-dim hover:bg-rascal-el hover:text-rascal-text'
@@ -95,7 +95,7 @@ export default function ServerChannels({
               <Hash size={16} strokeWidth={1.75} className="shrink-0 opacity-70" />
               <span className="min-w-0 flex-1 truncate">{c.name}</span>
               {unread > 0 && (
-                <span className="ml-auto flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-rascal-primary px-1.5 text-[11px] font-semibold text-rascal-text">
+                <span className="ms-auto flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-rascal-primary px-1.5 text-[11px] font-semibold text-rascal-text">
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}

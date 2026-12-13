@@ -78,7 +78,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Send feedback"
-        className="w-full max-w-md rounded-[18px] border border-rascal-line bg-rascal-panel p-5 shadow-panel"
+        className="card-pop w-full max-w-md rounded-[18px] border border-rascal-line bg-rascal-panel p-5 shadow-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

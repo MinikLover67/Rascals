@@ -373,6 +373,12 @@ select:focus-visible,
   outline-offset: 2px;
   border-radius: inherit;
 }
+/* The composer pill draws its own focus treatment (border + soft glow via
+   :focus-within) — the global outline inside it tripled up with two rings
+   showing at once. */
+.cmp-pill :is(textarea, input):focus-visible {
+  outline: none;
+}
 
 /* Quiet dotted texture behind the message feed, like the prototype. */
 .feed-dots {
@@ -411,7 +417,9 @@ select:focus-visible,
   border: 1px solid rgb(255 255 255 / 0.14);
   background: #141413;
   color: #f2f0eb;
+  /* Code is LTR even in an RTL shell. */
   text-align: left;
+  direction: ltr;
 }
 .code-block-head {
   display: flex;
@@ -451,7 +459,7 @@ select:focus-visible,
 /* ===== COMPONENT RECIPES (from the approved prototype) ===== */
 .status-dot {
   position: absolute;
-  right: -2px;
+  inset-inline-end: -2px;
   bottom: -2px;
   width: 10px;
   height: 10px;

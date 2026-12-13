@@ -48,13 +48,13 @@ function ToastCard({ t, onOpen }: { t: Toast; onOpen: (t: Toast) => void }) {
     <div
       data-testid="toast"
       data-kind={t.kind ?? 'message'}
-      className="toast-in pointer-events-auto relative flex items-start gap-2 rounded-xl border border-rascal-line bg-rascal-panel p-3 text-left shadow-panel transition-colors hover:border-rascal-accent"
+      className="toast-in pointer-events-auto relative flex items-start gap-2 rounded-xl border border-rascal-line bg-rascal-panel p-3 text-start shadow-panel transition-colors hover:border-rascal-accent"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <button type="button" onClick={() => onOpen(t)} className="min-w-0 flex-1 text-left">
+      <button type="button" onClick={() => onOpen(t)} className="min-w-0 flex-1 text-start">
         <div className="flex items-center gap-1.5 text-xs font-semibold">
           <KindIcon kind={t.kind} />
           <span className="min-w-0 truncate">{t.title}</span>

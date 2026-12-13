@@ -43,7 +43,7 @@ export default function IncomingCallModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-rascal-line bg-rascal-panel p-6 text-center">
+      <div className="card-pop w-full max-w-sm rounded-2xl border border-rascal-line bg-rascal-panel p-6 text-center">
         <div className="mx-auto flex h-16 w-16 animate-pulse items-center justify-center rounded-full bg-rascal-accent text-2xl font-semibold text-white">
           {call.peerName.slice(0, 1).toUpperCase()}
         </div>
