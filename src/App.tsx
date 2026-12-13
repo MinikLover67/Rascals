@@ -320,6 +320,8 @@ function StatusBar() {
   const selectedGroup = useApp((s) => s.selectedGroup)
   const selectedServer = useApp((s) => s.selectedServer)
   const hideConnectionInfo = useApp((s) => s.settings.hideConnectionInfo)
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
   const onlineCount = friends.filter((f) => f.online).length
   const context = selectedServer
     ? (servers[selectedServer]?.name ?? 'Server')
@@ -336,7 +338,7 @@ function StatusBar() {
       {!hideConnectionInfo && (
         <span className="flex shrink-0 items-center gap-1.5">
           <span className={`h-1.5 w-1.5 rounded-full ${onlineCount > 0 ? 'bg-rascal-primary' : 'bg-rascal-muted'}`} aria-hidden="true" />
-          <span className="num">{onlineCount} online</span>
+          <span className="num">{translate(l, 'status.onlineCount', { n: onlineCount })}</span>
         </span>
       )}
       <span className="min-w-0 flex-1 truncate">{context}</span>
