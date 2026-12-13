@@ -18,13 +18,27 @@ export default function IncomingCallModal() {
     setBusy(true)
     setErr(null)
     try {
-      const e = await getVoice()?.acceptCall()
+      const vapi = getVoice()
+      if (!vapi) {
+        setErr(translate(l, 'call.notReady'))
+        return
+      }
+      const e = await vapi.acceptCall()
       if (e) setErr(e)
     } catch (x) {
       setErr(x instanceof Error ? x.message : 'Could not answer.')
     } finally {
       setBusy(false)
     }
+  }
+
+  function decline() {
+    const vapi = getVoice()
+    if (!vapi) {
+      setErr(translate(l, 'call.notReady'))
+      return
+    }
+    void vapi.declineCall().catch(() => {})
   }
 
   return (
@@ -38,7 +52,7 @@ export default function IncomingCallModal() {
         {err && <p className="mt-2 text-xs text-rascal-red">{err}</p>}
         <div className="mt-4 flex gap-2">
           <button
-            onClick={() => void getVoice()?.declineCall()}
+            onClick={() => decline()}
             className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rascal-el px-3 py-2 text-sm font-semibold hover:bg-rascal-el"
           >
             <PhoneOff size={16} />

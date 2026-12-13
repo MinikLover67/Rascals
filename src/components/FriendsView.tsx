@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MessageSquare, Star, UserPlus, X } from 'lucide-react'
 import { decodeInvite, encodeInvite } from '../lib/invite'
-import { toastError, toastSuccess } from '../lib/feedback'
+import { qrSvg } from '../lib/qr'
+import { toastError, toastInfo, toastSuccess } from '../lib/feedback'
 import { acceptRequest, requestFriend, unfriend } from '../lib/session'
 import { unreadCount, useApp, type ChatMessage } from '../store/app'
 import { PeerAvatar, PeerName } from './Avatar'
@@ -88,6 +89,8 @@ export default function FriendsView() {
   const [busy, setBusy] = useState(false)
   const [profileUid, setProfileUid] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [showQr, setShowQr] = useState(false)
+  const [qr, setQr] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState<{ userId: string; name: string } | null>(null)
   const lang = useApp((s) => s.settings.language)
   const l = resolveLocale(lang)
@@ -103,6 +106,20 @@ export default function FriendsView() {
     window.addEventListener('rascals:new-chat', openAdd)
     return () => window.removeEventListener('rascals:new-chat', openAdd)
   }, [])
+
+  // QR of your own invite code, rendered on demand (only while shown).
+  useEffect(() => {
+    if (!showQr || !identity) return
+    let live = true
+    void qrSvg(encodeInvite(identity.userId, identity.name))
+      .then((svg) => {
+        if (live) setQr(svg)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [showQr, identity])
 
   const online = useMemo(() => friends.filter((f) => f.online), [friends])
   const incoming = requests.filter((r) => r.direction === 'in')
@@ -165,7 +182,7 @@ export default function FriendsView() {
           },
         })
       })
-      .catch(() => toastError('Could not remove friend', 'Try again in a moment.'))
+      .catch(() => toastError(translate(l, 'friends.removeFailed'), 'Try again in a moment.'))
   }
 
   const tabCls = (active: boolean) =>
@@ -214,6 +231,49 @@ export default function FriendsView() {
             </button>
           </div>
           {error && <p className="mt-2 text-xs text-rascal-red">{error}</p>}
+          {identity && (
+            <div className="mt-3 rounded-lg border border-rascal-line bg-rascal-bg p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-rascal-muted">
+                  {translate(l, 'friends.yourCode')}
+                </span>
+                <code
+                  data-testid="my-invite-code"
+                  className="min-w-0 flex-1 truncate font-mono text-[11px] text-rascal-text"
+                  title={encodeInvite(identity.userId, identity.name)}
+                >
+                  {encodeInvite(identity.userId, identity.name)}
+                </code>
+                <button
+                  onClick={() => void copyInvite()}
+                  data-testid="add-panel-copy-code"
+                  className="shrink-0 rounded-md border border-rascal-line bg-rascal-panel px-2.5 py-1 text-[11px] font-semibold text-rascal-text transition-colors hover:bg-rascal-el"
+                >
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  onClick={() => setShowQr((v) => !v)}
+                  data-testid="add-panel-qr-toggle"
+                  className="shrink-0 rounded-md border border-rascal-line bg-rascal-panel px-2.5 py-1 text-[11px] font-semibold text-rascal-text transition-colors hover:bg-rascal-el"
+                >
+                  {showQr ? 'Hide QR' : 'Show QR'}
+                </button>
+              </div>
+              {showQr && (
+                <div
+                  className="card-pop mt-3 flex justify-center rounded-lg bg-white p-3"
+                  data-testid="add-panel-qr"
+                  aria-live="polite"
+                >
+                  {qr ? (
+                    <div className="h-40 w-40 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qr }} />
+                  ) : (
+                    <span className="p-6 text-[11px] text-rascal-muted">…</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -243,7 +303,7 @@ export default function FriendsView() {
                   <div className="text-xs text-rascal-muted">Incoming friend request</div>
                 </div>
                 <button onClick={() => void acceptRequest(r.userId, r.displayName).then(() => toastSuccess('Friend added', r.displayName)).catch(() => toastError('Could not add friend', 'Try again in a moment.'))} data-testid="accept-request" className="shrink-0 rounded-md bg-rascal-accent-soft px-3 py-1 text-xs font-semibold text-rascal-accent-text transition-colors hover:brightness-95">Accept</button>
-                <button onClick={() => removeRequest(r.userId)} className="shrink-0 rounded-md bg-rascal-el px-3 py-1 text-xs font-semibold text-rascal-muted transition-colors hover:text-rascal-text">Ignore</button>
+                <button onClick={() => { removeRequest(r.userId); toastInfo('Request ignored', r.displayName) }} className="shrink-0 rounded-md bg-rascal-el px-3 py-1 text-xs font-semibold text-rascal-muted transition-colors hover:text-rascal-text">Ignore</button>
               </div>
             ))}
             {outgoing.map((r) => (
@@ -253,7 +313,7 @@ export default function FriendsView() {
                   <div className="truncate text-sm font-medium"><PeerName userId={r.userId} name={r.displayName} /></div>
                   <div className="text-xs text-rascal-amber">Waiting for them. Retries automatically.</div>
                 </div>
-                <button onClick={() => void requestFriend(r.userId, r.displayName).catch(() => {})} className="shrink-0 rounded-md bg-rascal-el px-3 py-1 text-xs font-semibold text-rascal-muted transition-colors hover:text-rascal-text">Knock again</button>
+                <button onClick={() => void requestFriend(r.userId, r.displayName).then(() => toastSuccess('Request sent', `${r.displayName} will show up in Pending until they accept.`)).catch(() => toastError('Could not send the request.', 'Try again in a moment.'))} className="shrink-0 rounded-md bg-rascal-el px-3 py-1 text-xs font-semibold text-rascal-muted transition-colors hover:text-rascal-text">Knock again</button>
               </div>
             ))}
           </div>
@@ -309,7 +369,7 @@ export default function FriendsView() {
               const fav = favorites[f.userId] !== undefined
               return (
                 <div key={f.userId} data-testid="friend-row" className="group flex items-center gap-3 rounded-[10px] px-3 py-2.5 transition-colors hover:bg-rascal-panel max-sm:min-h-11">
-                  <button onClick={() => setProfileUid(f.userId)} aria-label={`View ${f.displayName} profile`} title="View profile" className="relative shrink-0">
+                  <button onClick={() => setProfileUid(f.userId)} aria-label={`View ${f.displayName} profile`} title="View profile" className="relative shrink-0 rounded-full transition-shadow duration-150 hover:shadow-[0_0_0_2px_var(--color-rascal-primary)] focus-visible:shadow-[0_0_0_2px_var(--color-rascal-primary)]">
                     <PeerAvatar userId={f.userId} name={f.displayName} size={32} />
                     <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-rascal-chat ${f.online ? 'bg-rascal-primary' : 'bg-rascal-muted'}`} />
                   </button>

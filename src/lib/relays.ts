@@ -78,11 +78,17 @@ export function roomOpts(t: {
         credential: t.turnPass || undefined,
       },
     ]
+    // Custom TURN replaces the built-in TURN, but must not silently drop
+    // STUN: without a server-reflexive candidate many same-NAT pairs never
+    // find a direct path and the call fails for no visible reason.
+    const rtc: NonNullable<RoomOpts['rtcConfig']> = {}
+    if (!t.hideIp) {
+      rtc.iceServers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.relay.metered.ca:80'] }]
+    }
     // Relay-only: no host/srflx candidates, so peers never learn your IP.
     // Useless without TURN (nothing to relay through), hence the coupling.
-    if (t.hideIp) {
-      opts.rtcConfig = { iceTransportPolicy: 'relay' }
-    }
+    if (t.hideIp) rtc.iceTransportPolicy = 'relay'
+    opts.rtcConfig = rtc
     return opts
   }
   if (t.hideIp && t.defaultTurn) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, House, Lock, MessageSquare, Plus, Server, Upload, User, Users } from 'lucide-react'
 import ChangelogModal from './components/ChangelogModal'
 import ChatPanel from './components/ChatPanel'
@@ -571,15 +571,23 @@ export default function App() {
   }, [])
 
   // Whole-window file drop: anywhere on screen sends to the open chat.
-  // The active key mirrors MainPanel exactly, so drops land where you look.
+  // Handlers live on `document` (not the React root) so drags that pass over
+  // iframes or outside the app div are still seen — and a drop can NEVER
+  // navigate the app to the dropped file, even during onboarding when no
+  // identity exists yet.
+  const [dragging, setDragging] = useState(false)
+  const [dropHint, setDropHint] = useState(false)
+  const hintTimer = useRef(0)
+  const identityRef = useRef(identity)
+  useEffect(() => {
+    identityRef.current = identity
+  }, [identity])
+  // Reactive reads for the overlay copy only — the document-level handlers
+  // read the store fresh at event time so they can never go stale.
   const dropFriends = useApp((s) => s.friends)
   const dropGroups = useApp((s) => s.groups)
   const dropSelFriend = useApp((s) => s.selectedFriend)
   const dropSelGroup = useApp((s) => s.selectedGroup)
-  const [dragging, setDragging] = useState(false)
-  const [dropHint, setDropHint] = useState(false)
-  const dragDepth = useRef(0)
-  const hintTimer = useRef(0)
 
   function dropChatKey(): string | null {
     if (dropSelGroup && dropGroups[dropSelGroup]) return groupChatKey(dropSelGroup)
@@ -587,72 +595,125 @@ export default function App() {
     return null
   }
 
-  function dropHasFiles(e: DragEvent): boolean {
-    try {
-      return Array.from(e.dataTransfer.types).includes('Files')
-    } catch {
-      return false
+  useEffect(() => {
+    const hasFiles = (e: DragEvent): boolean => {
+      try {
+        return Array.from(e.dataTransfer?.types ?? []).includes('Files')
+      } catch {
+        return false
+      }
     }
-  }
-
-  function onDragEnter(e: DragEvent) {
-    if (!identity || !dropHasFiles(e)) return
-    e.preventDefault()
-    dragDepth.current += 1
-    setDragging(true)
-  }
-
-  function onDragOver(e: DragEvent) {
-    if (!identity || (!dropHasFiles(e) && !dragging)) return
-    // Must cancel the default or the browser navigates to the file instead.
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'copy'
-  }
-
-  function onDragLeave(e: DragEvent) {
-    if (!identity || (!dropHasFiles(e) && !dragging)) return
-    e.preventDefault()
-    dragDepth.current = Math.max(0, dragDepth.current - 1)
-    if (dragDepth.current === 0) setDragging(false)
-  }
-
-  function onDrop(e: DragEvent) {
-    if (!identity) return
-    e.preventDefault()
-    dragDepth.current = 0
-    setDragging(false)
-    const files = e.dataTransfer.files
-    if (!files || files.length === 0) return
-    if (dropChatKey()) {
-      emitDropFiles(Array.from(files))
-    } else {
-      // Nowhere to send — say so briefly instead of swallowing the drop.
-      setDropHint(true)
-      window.clearTimeout(hintTimer.current)
-      hintTimer.current = window.setTimeout(() => setDropHint(false), 2500)
+    const chatKeyForDrop = (): string | null => {
+      const s = useApp.getState()
+      if (s.selectedGroup && s.groups[s.selectedGroup]) return groupChatKey(s.selectedGroup)
+      if (s.friends.some((f) => f.userId === s.selectedFriend)) return s.selectedFriend
+      return null
     }
-  }
+    let depth = 0
+    let leaveTimer = 0
+    const setActive = (on: boolean) => {
+      setDragging(on)
+      // CSS hook (index.css) so the composer pill can highlight itself as the
+      // drop destination without extra React renders.
+      if (on) document.documentElement.dataset.dropActive = '1'
+      else delete document.documentElement.dataset.dropActive
+    }
+    const onDragEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      depth += 1
+      window.clearTimeout(leaveTimer)
+      setActive(true)
+    }
+    const onDragOver = (e: DragEvent) => {
+      if (!hasFiles(e) && depth === 0) return
+      // Must cancel the default or the browser navigates to the file instead.
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+    }
+    const onDragLeave = (e: DragEvent) => {
+      if (!hasFiles(e) && depth === 0) return
+      e.preventDefault()
+      // Debounced: crossing child-element boundaries fires leave+enter in
+      // quick succession — hiding on every leave made the overlay blink, and
+      // nested browsing contexts can leave the count unbalanced (stuck).
+      depth = Math.max(0, depth - 1)
+      window.clearTimeout(leaveTimer)
+      leaveTimer = window.setTimeout(() => {
+        if (depth === 0) setActive(false)
+      }, 120)
+    }
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      // Always cancel the default, identity or not — otherwise the browser
+      // navigates this window to the dropped file and the app is gone.
+      e.preventDefault()
+      depth = 0
+      window.clearTimeout(leaveTimer)
+      setActive(false)
+      const files = e.dataTransfer?.files
+      if (!files || files.length === 0) return
+      if (!identityRef.current) return
+      if (chatKeyForDrop()) {
+        emitDropFiles(Array.from(files))
+      } else {
+        // Nowhere to send — say so briefly instead of swallowing the drop.
+        setDropHint(true)
+        window.clearTimeout(hintTimer.current)
+        hintTimer.current = window.setTimeout(() => setDropHint(false), 2500)
+      }
+    }
+    const onDragEnd = () => {
+      // Drag cancelled (Escape) or ended outside the window: clear up.
+      depth = 0
+      window.clearTimeout(leaveTimer)
+      setActive(false)
+    }
+    const onBlur = onDragEnd
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onDragEnd()
+    }
+    document.addEventListener('dragenter', onDragEnter)
+    document.addEventListener('dragover', onDragOver)
+    document.addEventListener('dragleave', onDragLeave)
+    document.addEventListener('drop', onDrop)
+    document.addEventListener('dragend', onDragEnd)
+    window.addEventListener('blur', onBlur)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('dragenter', onDragEnter)
+      document.removeEventListener('dragover', onDragOver)
+      document.removeEventListener('dragleave', onDragLeave)
+      document.removeEventListener('drop', onDrop)
+      document.removeEventListener('dragend', onDragEnd)
+      window.removeEventListener('blur', onBlur)
+      document.removeEventListener('keydown', onKey)
+      window.clearTimeout(leaveTimer)
+      delete document.documentElement.dataset.dropActive
+    }
+  }, [])
 
   // Mobile: opening a chat (from Friends or the chat list) shows the conversation.
   const effectiveMobileTab: MobileTab =
     isMobile && mobileTab === 'friends' && (dropSelFriend || dropSelGroup) ? 'chats' : mobileTab
 
   return (
-    <div
-      className="relative flex h-full flex-col bg-rascal-bg"
-      onDragEnter={onDragEnter}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-    >
+    <div className="relative flex h-full flex-col bg-rascal-bg">
       <TitleBar />
       {dragging && (
         <div
-          className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-rascal-accent/5 backdrop-blur-[1px]"
+          className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-rascal-accent/10 p-4"
           data-testid="drop-overlay"
         >
+          {/* Inset dashed frame reads as "this whole window is the drop zone"
+              without a fullscreen backdrop-blur repaint every drag frame. */}
           <span
-            className={`card-pop flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed px-8 py-6 text-center shadow-panel ${
+            className={`absolute inset-3 rounded-2xl border-2 border-dashed transition-colors duration-150 ${
+              dropChatKey() ? 'border-rascal-accent/70' : 'border-rascal-amber/70'
+            }`}
+          />
+          <span
+            className={`card-pop relative flex flex-col items-center gap-2 rounded-3xl border px-8 py-6 text-center shadow-panel ${
               dropChatKey()
                 ? 'border-rascal-accent bg-rascal-panel'
                 : 'border-rascal-amber bg-rascal-panel'
@@ -671,7 +732,7 @@ export default function App() {
         </div>
       )}
       {dropHint && (
-        <div className="absolute bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold shadow-panel">
+        <div className="toast-in absolute bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-rascal-panel px-4 py-2 text-sm font-semibold shadow-panel" role="status">
           Open a chat first — then drop files anywhere to send them
         </div>
       )}
@@ -744,7 +805,6 @@ export default function App() {
           </div>
           {!isMobile && <VoiceBar />}
           <IncomingCallModal />
-          <Toasts />
         </>
       ) : (
         <>
@@ -759,6 +819,10 @@ export default function App() {
           <Onboarding onDone={setIdentity} />
         </>
       )}
+      {/* Mounted unconditionally: action feedback (errors, undo, call state)
+          must be visible during onboarding and pairing too, not only once an
+          identity exists. It renders null while the stack is empty. */}
+      <Toasts />
     </div>
   )
 }

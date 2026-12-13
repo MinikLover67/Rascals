@@ -19,6 +19,8 @@ export interface UnifiedChat {
   ) => Promise<string | null>
   requestFile: (chatKey: string, fileId: string, fromSeq?: number) => Promise<void>
   resendFile: (chatKey: string, fileId: string) => Promise<string | null>
+  /** Stop an in-flight outgoing transfer (no-op for groups / finished files). */
+  cancelFileSend: (chatKey: string, fileId: string) => void
 }
 
 const done = (): Promise<void> => Promise.resolve()
@@ -39,6 +41,7 @@ export function chatFor(chatKey: string): UnifiedChat {
       sendFile: (c, b, n, o) => getChat()?.sendFile(c, b, n, o) ?? Promise.resolve('Chat not ready.'),
       requestFile: (c, f, s) => getChat()?.requestFile(c, f, s) ?? done(),
       resendFile: (c, f) => getChat()?.resendFile(c, f) ?? Promise.resolve('Chat not ready.'),
+      cancelFileSend: (_c, f) => void getChat()?.cancelFileSend(f),
     }
   }
   return {
@@ -51,5 +54,8 @@ export function chatFor(chatKey: string): UnifiedChat {
     sendFile: (c, b, n, o) => getGroupChat()?.sendFile(c, b, n, o) ?? Promise.resolve('Chat not ready.'),
     requestFile: (c, f, s) => getGroupChat()?.requestFile(c, f, s) ?? done(),
     resendFile: () => Promise.resolve('Resend is not available in group chats yet.'),
+    cancelFileSend: () => {
+      /* groups stream once to every peer; no per-peer cancel yet */
+    },
   }
 }

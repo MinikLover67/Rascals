@@ -28,4 +28,21 @@ describe('invite codes', () => {
     const name = 'Mínik 🎉 test-name_123'
     expect(decodeInvite(encodeInvite('u9', name))?.displayName).toBe(name)
   })
+
+  it('extracts the code from surrounding text (pasted chat message)', () => {
+    const code = encodeInvite('abc123', 'Minik')
+    expect(decodeInvite(`hey add me ${code}`)).toEqual({ userId: 'abc123', displayName: 'Minik' })
+  })
+
+  it('extracts the code from a URL fragment', () => {
+    const code = encodeInvite('abc123', 'Minik')
+    expect(decodeInvite(`https://example.com/#${code}`)).toEqual({
+      userId: 'abc123',
+      displayName: 'Minik',
+    })
+    expect(decodeInvite(`https://example.com/?x=1#${code}`)).toEqual({
+      userId: 'abc123',
+      displayName: 'Minik',
+    })
+  })
 })

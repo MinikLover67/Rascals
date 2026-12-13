@@ -25,7 +25,7 @@ export default function GroupsPanel({ onNavigate, query = '' }: { onNavigate?: (
           onClick={() => setCreating(true)}
           title="Start an encrypted group"
           aria-label="Create group"
-          className="grid h-5 w-5 place-items-center rounded-md text-rascal-muted opacity-0 transition-opacity hover:bg-rascal-el hover:text-rascal-text group-hover:opacity-100"
+          className="grid h-5 w-5 place-items-center rounded-md text-rascal-muted opacity-60 transition-opacity hover:bg-rascal-el hover:text-rascal-text focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <Plus size={13} strokeWidth={2} />
         </button>

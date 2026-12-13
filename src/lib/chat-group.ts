@@ -48,6 +48,12 @@ import {
   type ChatMessage,
   type GroupInfo,
 } from '../store/app'
+import { toastError } from './feedback'
+import { resolveLocale, translate } from './i18n'
+
+function locale() {
+  return resolveLocale(useApp.getState().settings.language)
+}
 
 const B64U = () => sodium.base64_variants.URLSAFE_NO_PADDING
 const HISTORY_LIMIT = 200
@@ -437,7 +443,13 @@ export function bindGroupChat(
       },
     }
     const s = useApp.getState()
-    await putBlob(fileId, blob).catch(() => {})
+    // Don't upsert a message whose bytes we failed to keep — the card would
+    // render forever with nothing behind it.
+    try {
+      await putBlob(fileId, blob)
+    } catch {
+      return translate(locale(), 'files.saveFailed', { name: name.slice(0, 255) || 'file' })
+    }
     s.upsertMessage(m)
     const { total } = chunkTotal(blob.size)
     s.setFileProgress(fileId, { total, received: 0, ready: true, friendId: chatKey })
@@ -448,7 +460,11 @@ export function bindGroupChat(
     if (g) await wrapFileKeyFor(groupId, fileId, fkey, g.members).catch(() => {})
     if (await transmit(groupId, m)) {
       s.setStatus(chatKey, m.id, 'sent')
-      await streamGroupChunks(groupId, fileId, blob).catch(() => {})
+      try {
+        await streamGroupChunks(groupId, fileId, blob)
+      } catch {
+        toastError(translate(locale(), 'files.sendFailed', { name: name.slice(0, 255) }), '')
+      }
     }
     return null
   }

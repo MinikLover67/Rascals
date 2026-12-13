@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Download, Pause, Play, RotateCcw } from 'lucide-react'
+import { Check, Download, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { blobUrl } from '../lib/idb'
 import { chatFor, isGroupChat } from '../lib/chatapi'
 import { fmtBytes, fmtDuration } from '../lib/format'
@@ -138,6 +138,17 @@ export default function AttachmentCard({
   const [zoom, setZoom] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
+  // Escape closes the zoomed image — standard dialog behaviour; without it
+  // the only way out was clicking the backdrop.
+  useEffect(() => {
+    if (!zoom) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoom(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [zoom])
+
   const ready = transfer?.ready ?? false
   const total = Math.max(1, transfer?.total ?? 1)
   const received = transfer?.received ?? 0
@@ -219,7 +230,7 @@ export default function AttachmentCard({
           </div>
         </div>
       )}
-      {isImage && !url && !mine && (
+      {isImage && !url && !mine && received >= total && (
         <div className="mt-1.5">
           <button onClick={retry} className={`flex items-center gap-1.5 text-[11px] underline underline-offset-2 ${mine ? 'text-white/80' : 'text-rascal-muted'}`}>
             <RotateCcw size={12} /> reload full image
@@ -259,7 +270,17 @@ export default function AttachmentCard({
             </div>
           </div>
           {ready && url && <SaveLink url={url} filename={file.name} mine={mine} />}
-          {!ready && mine && !isGroupChat(chatKey) && (
+          {!ready && mine && !isGroupChat(chatKey) && received < total && (
+            <button
+              onClick={() => chatFor(chatKey).cancelFileSend(chatKey, fid)}
+              aria-label={`${translate(l, 'files.stop')} ${file.name}`}
+              title={translate(l, 'files.stop')}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/15"
+            >
+              <X size={14} />
+            </button>
+          )}
+          {!ready && mine && !isGroupChat(chatKey) && received >= total && (
             <button
               onClick={retry}
               aria-label={translate(l, 'common.retry')}
@@ -309,9 +330,18 @@ export default function AttachmentCard({
       {zoom && url && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Zoomed view of ${file.name}`}
           onClick={() => setZoom(false)}
         >
-          <img src={url} alt={file.name} width={1024} height={1024} className="max-h-full max-w-full rounded-md object-contain" />
+          <img
+            src={url}
+            alt={file.name}
+            width={1024}
+            height={1024}
+            className="card-pop max-h-full max-w-full rounded-md object-contain"
+          />
         </div>
       )}
     </div>

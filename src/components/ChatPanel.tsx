@@ -223,7 +223,7 @@ function Bubble({
         onClick={() => onProfile(m.mine ? myId : (m.sender ?? m.friendId))}
         aria-label={`View ${senderName} profile`}
         title="View profile"
-        className="relative shrink-0 self-start rounded-full"
+        className="relative shrink-0 self-start rounded-full transition-shadow duration-150 hover:shadow-[0_0_0_2px_var(--color-rascal-primary)] focus-visible:shadow-[0_0_0_2px_var(--color-rascal-primary)]"
       >
         {m.mine ? (
           <Avatar name={myName} size={32} mine />
@@ -379,23 +379,37 @@ function VoiceHeaderButton({ chatKey, isGroup, title }: { chatKey: string; isGro
   const voice = useApp((s) => s.voice)
   const lang = useApp((s) => s.settings.language)
   const l = resolveLocale(lang)
+  // startCall awaits the mic permission prompt, which can take seconds —
+  // without this guard a second click starts a second room and the two
+  // offers leave both sides wedged in `connecting`.
+  const [starting, setStarting] = useState(false)
 
   if (!isGroup) {
     const inCallWith = voice.call && voice.call.peerId === chatKey
+    const busy = starting || !!inCallWith
     return (
       <button
         onClick={() => {
-          if (inCallWith) return
+          if (busy) return
+          const vapi = getVoice()
+          if (!vapi) {
+            toastError(translate(l, 'call.failed'), translate(l, 'call.notReady'))
+            return
+          }
+          setStarting(true)
           void ensureNotifyPermission(true)
-          void getVoice()?.startCall(chatKey).then((e) => {
-            if (e) toastError(translate(l, 'call.failed'), e)
-          })
+          void vapi
+            .startCall(chatKey)
+            .then((e) => {
+              if (e) toastError(translate(l, 'call.failed'), e)
+            })
+            .finally(() => setStarting(false))
         }}
-        disabled={!!inCallWith}
+        disabled={busy}
         data-testid="call-button"
-        aria-label={inCallWith ? translate(l, 'call.inCall') : translate(l, 'call.start')}
+        aria-label={busy ? translate(l, 'call.inCall') : translate(l, 'call.start')}
         className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-rascal-muted transition-colors hover:bg-rascal-el hover:text-rascal-text disabled:opacity-50"
-        title={inCallWith ? translate(l, 'call.inCall') : translate(l, 'call.start')}
+        title={busy ? translate(l, 'call.inCall') : translate(l, 'call.start')}
       >
         <Phone size={16} strokeWidth={1.75} />
       </button>
@@ -407,10 +421,15 @@ function VoiceHeaderButton({ chatKey, isGroup, title }: { chatKey: string; isGro
     <>
       <button
         onClick={() => {
+          const vapi = getVoice()
+          if (!vapi) {
+            toastError(translate(l, 'call.failed'), translate(l, 'call.notReady'))
+            return
+          }
           void ensureNotifyPermission(true)
-          if (joined) void getVoice()?.leaveChannel().catch(() => {})
+          if (joined) void vapi.leaveChannel().catch(() => {})
           else {
-            void getVoice()?.joinChannel(chatKey, title).then((e) => {
+            void vapi.joinChannel(chatKey, title).then((e) => {
               if (e) toastError(translate(l, 'call.failed'), e)
             })
           }
@@ -1000,7 +1019,7 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
         )}
         {/* Single-row pill composer (WhatsApp-style): attach inside the
             start edge, auto-growing textarea, mic/send swap at the end. */}
-        <div className="flex items-end gap-1 rounded-[26px] border border-rascal-line bg-rascal-panel p-1.5 shadow-panel transition-[border-color,box-shadow] duration-200 focus-within:border-rascal-primary focus-within:shadow-[0_0_0_3px_var(--color-rascal-accent-soft)]">
+        <div className="cmp-pill flex items-end gap-1 rounded-[26px] border border-rascal-line bg-rascal-panel p-1.5 shadow-panel transition-[border-color,box-shadow] duration-200 focus-within:border-rascal-primary focus-within:shadow-[0_0_0_3px_var(--color-rascal-accent-soft)]">
           <input ref={fileRef} type="file" multiple data-testid="file-input" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
           <button
             onClick={() => fileRef.current?.click()}

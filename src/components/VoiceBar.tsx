@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Mic, MicOff, PhoneOff, ScreenShare, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { getVoice } from '../lib/session'
+import { toastError } from '../lib/feedback'
 import { useApp } from '../store/app'
 import { resolveLocale, translate } from '../lib/i18n'
 
@@ -28,25 +29,43 @@ export default function VoiceBar() {
   if (!voice.call && !voice.channel) return null
   const api = getVoice()
   const label = voice.call
-    ? `${voice.call.peerName} - ${voice.call.state === 'ringing' ? (voice.call.outgoing ? translate(l, 'call.ringing') : translate(l, 'call.connecting')) : voice.call.state === 'connecting' ? translate(l, 'call.connecting') : fmtElapsed(voice.call.startedAt, now)}`
+    ? `${voice.call.peerName} - ${
+        voice.call.state === 'ringing'
+          ? voice.call.outgoing
+            ? translate(l, 'call.ringing')
+            : translate(l, 'call.incoming')
+          : voice.call.state === 'connecting'
+            ? translate(l, 'call.connecting')
+            : fmtElapsed(voice.call.startedAt, now)
+      }`
     : `${voice.channel?.title} - ${voice.participants.length} in voice`
+
+  // Every control below no-ops when the session hasn't bound the voice API;
+  // say so instead of letting the click vanish.
+  const requireApi = (): NonNullable<typeof api> | null => {
+    if (api) return api
+    toastError(translate(l, 'call.failed'), translate(l, 'call.notReady'))
+    return null
+  }
 
   async function toggleShare() {
     setErr(null)
-    if (!api) return
-    if (voice.sharing) await api.stopShare().catch(() => {})
+    const a = requireApi()
+    if (!a) return
+    if (voice.sharing) await a.stopShare().catch(() => {})
     else {
-      const e = await api.startShare().catch((x: unknown) => (x instanceof Error ? x.message : 'Share failed.'))
+      const e = await a.startShare().catch((x: unknown) => (x instanceof Error ? x.message : 'Share failed.'))
       if (e) setErr(e)
     }
   }
 
   async function toggleCamera() {
     setErr(null)
-    if (!api) return
-    if (voice.camOn) await api.stopCamera().catch(() => {})
+    const a = requireApi()
+    if (!a) return
+    if (voice.camOn) await a.stopCamera().catch(() => {})
     else {
-      const e = await api.startCamera().catch((x: unknown) => (x instanceof Error ? x.message : 'Camera failed.'))
+      const e = await a.startCamera().catch((x: unknown) => (x instanceof Error ? x.message : 'Camera failed.'))
       if (e) setErr(e)
     }
   }
@@ -57,7 +76,11 @@ export default function VoiceBar() {
       <span className="min-w-0 flex-1 truncate text-xs font-semibold">{label}</span>
       {err && <span className="max-w-48 truncate text-[11px] text-rascal-red" title={err}>{err}</span>}
       <button
-        onClick={() => api?.setMuted(!voice.muted)}
+        onClick={() => {
+          const a = requireApi()
+          if (!a) return
+          void a.setMuted(!voice.muted)
+        }}
         title={voice.muted ? 'Unmute' : 'Mute'}
         className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.muted ? 'bg-rascal-el text-rascal-text' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
@@ -65,7 +88,11 @@ export default function VoiceBar() {
         <span className="hidden sm:inline">{voice.muted ? 'Unmute' : 'Mute'}</span>
       </button>
       <button
-        onClick={() => api?.setDeafened(!voice.deafened)}
+        onClick={() => {
+          const a = requireApi()
+          if (!a) return
+          void a.setDeafened(!voice.deafened)
+        }}
         title={voice.deafened ? 'Undeafen' : 'Deafen (silence everyone)'}
         className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${voice.deafened ? 'bg-rascal-el text-rascal-text' : 'bg-rascal-el hover:bg-rascal-el'}`}
       >
@@ -90,8 +117,10 @@ export default function VoiceBar() {
       </button>
       <button
         onClick={() => {
-          if (voice.call) void api?.hangup().catch(() => {})
-          else void api?.leaveChannel().catch(() => {})
+          const a = requireApi()
+          if (!a) return
+          if (voice.call) void a.hangup().catch(() => {})
+          else void a.leaveChannel().catch(() => {})
         }}
         title={translate(l, 'call.leave')}
         data-testid="leave-call"

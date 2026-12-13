@@ -10,7 +10,7 @@ import { alertCallMissed } from './alerts'
 import { notifyUser } from './notify'
 import { startRingLoop, stopRingLoop } from './sound'
 import { useApp, type VoiceParticipant } from '../store/app'
-import { hasWebRTC, P2PUnavailableError } from './webcap'
+import { hasUserMedia, hasWebRTC, P2PUnavailableError } from './webcap'
 import { resolveLocale, translate } from './i18n'
 import { toastError } from './feedback'
 import type { Identity } from './identity'
@@ -376,9 +376,18 @@ export function bindVoice(deps: VoiceDeps) {
         peerNames.delete(peerId)
         detachRemote(peerId)
         setParts(getParts().filter((p) => p.peerId !== peerId))
-        // 1:1 call: the room emptying means the other side hung up.
-        if (roomKind === 'call' && useApp.getState().voice.call) {
-          void endCall('ended', false).catch(() => {})
+        // 1:1 call: the room emptying means the other side hung up — or that
+        // ICE died. Either way the user must be told; ending silently made a
+        // failed call look like a glitch in the UI.
+        //
+        // `ringing` is deliberately left alone: a declining peer sends its
+        // signal over the DM channel (still up — the offer arrived through
+        // it), and racing that signal would mislabel "Call declined" as a
+        // failure. If no signal comes, the 45s no-answer/missed timer does.
+        const cur = useApp.getState().voice.call
+        if (roomKind === 'call' && cur) {
+          if (cur.state === 'connecting') void endCall('failed', true).catch(() => {})
+          else if (cur.state === 'active') void endCall('ended', true).catch(() => {})
         }
       }
       r.onPeerStream = (stream: MediaStream, peerId: string) => {
@@ -558,6 +567,7 @@ export function bindVoice(deps: VoiceDeps) {
     const v = useApp.getState().voice
     if (v.call || v.channel) return 'Already in a call.'
     if (!hasWebRTC()) return new P2PUnavailableError().message
+    if (!hasUserMedia()) return translate(locale(), 'call.noCapture')
     if (!deps.peerOnline(friendId)) return 'They are offline.'
     const callId = crypto.randomUUID()
     let stream: MediaStream
@@ -610,6 +620,7 @@ export function bindVoice(deps: VoiceDeps) {
     const call = useApp.getState().voice.call
     if (!call || call.outgoing || call.state !== 'ringing') return 'No incoming call.'
     if (!hasWebRTC()) return new P2PUnavailableError().message
+    if (!hasUserMedia()) return translate(locale(), 'call.noCapture')
     let stream: MediaStream
     try {
       stream = await micStream()

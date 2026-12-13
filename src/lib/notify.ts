@@ -22,11 +22,12 @@ export async function notifyUser(title: string, body: string): Promise<void> {
       // not running under Tauri — fall through to Web API
     }
     if (typeof window !== 'undefined' && 'Notification' in window) {
+      // Only fire when already granted. Requesting here (outside any user
+      // gesture) is auto-denied by Chrome AND burns the gestureless attempt,
+      // leaving the permission stuck on 'denied' — asking happens from real
+      // gestures instead (Settings toggle, call button).
       if (Notification.permission === 'granted') {
         new Notification(title, { body })
-      } else if (Notification.permission === 'default') {
-        const perm = await Notification.requestPermission().catch(() => 'denied' as const)
-        if (perm === 'granted') new Notification(title, { body })
       }
     }
   } catch {

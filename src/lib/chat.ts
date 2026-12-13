@@ -18,7 +18,7 @@ import type {
 import { FILE_BATCH_MAX, FILE_BATCH_SIZE } from './p2p'
 import { useApp, type ChatMessage, type FileMeta } from '../store/app'
 import { getDmMailbox } from './dm-mailbox'
-import { toastError } from './feedback'
+import { toastError, toastInfo } from './feedback'
 import { resolveLocale, translate } from './i18n'
 
 function locale() {
@@ -207,6 +207,8 @@ export interface ChatApi {
   requestFile: (friendId: string, fileId: string, fromSeq?: number) => Promise<void>
   /** Re-stream an already-sent file's bytes (sender-side retry). */
   resendFile: (friendId: string, fileId: string) => Promise<string | null>
+  /** Stop an in-flight outgoing transfer (no-op when it already finished). */
+  cancelFileSend: (fileId: string) => void
   /** Ask a friend for their profile look (avatar/banner/theme/name style). */
   requestPeerProfile: (friendId: string) => Promise<void>
   /** Send a pairwise-encrypted control payload (group/server invites). */
@@ -245,6 +247,16 @@ export function bindChat(
   p2p: () => P2P | null,
 ): ChatApi {
   const me = identity.userId
+
+// Outgoing transfers the user asked to stop. Checked between chunk batches —
+// stopping mid-batch is fine, the receiver just keeps what it already has and
+// can Retry for the rest.
+const cancelledSends = new Set<string>()
+const FILE_CANCELLED = 'File send cancelled.'
+
+function cancelFileSend(fileId: string): void {
+  cancelledSends.add(fileId)
+}
   const keys = new Map<string, Uint8Array>()
 
   async function keyFor(friendId: string): Promise<Uint8Array> {
@@ -915,10 +927,28 @@ export function bindChat(
     fromSeq = 0,
     onProgress?: (sentChunks: number) => void,
   ): Promise<void> {
+    const total = Math.max(1, Math.ceil(blob.size / CHUNK_BYTES))
+    const cancelled = () => cancelledSends.has(fileId)
+    try {
+      if (cancelled()) throw new Error(FILE_CANCELLED)
+      await streamChunksInner(friendId, fileId, blob, fromSeq, total, onProgress, cancelled)
+    } finally {
+      cancelledSends.delete(fileId)
+    }
+  }
+
+  async function streamChunksInner(
+    friendId: string,
+    fileId: string,
+    blob: Blob,
+    fromSeq: number,
+    total: number,
+    onProgress: ((sentChunks: number) => void) | undefined,
+    cancelled: () => boolean,
+  ): Promise<void> {
     const inst = p2p()
     if (!inst) throw new Error('Chat not ready.')
     const key = await keyFor(friendId)
-    const total = Math.max(1, Math.ceil(blob.size / CHUNK_BYTES))
     let failed = false
     // Batched fast path when the peer announced v2: one sealed box per
     // FILE_BATCH_SIZE chunks (4× fewer crypto ops + messages). Legacy
@@ -926,6 +956,7 @@ export function bindChat(
     const batched = inst.peerSupportsBatch(friendId)
     if (batched) {
       for (let s = fromSeq; s < total; s += FILE_BATCH_SIZE) {
+        if (cancelled()) throw new Error(FILE_CANCELLED)
         if (inst.peerCount(friendId) === 0) { failed = true; break }
         const count = Math.min(FILE_BATCH_SIZE, total - s)
         const slice = blob.slice(s * CHUNK_BYTES, (s + count) * CHUNK_BYTES)
@@ -954,6 +985,7 @@ export function bindChat(
       return
     }
     for (let base = fromSeq; base < total; base += CHUNK_SEAL_AHEAD) {
+      if (cancelled()) throw new Error(FILE_CANCELLED)
       if (inst.peerCount(friendId) === 0) { failed = true; break }
       // Seal the batch concurrently; sends stay in order on the wire.
       const end = Math.min(total, base + CHUNK_SEAL_AHEAD)
@@ -1144,13 +1176,25 @@ export function bindChat(
     if (await transmit(friendId, m)) {
       noteTransmitted(m.id)
       s.setStatus(friendId, m.id, 'sent')
-      await streamChunks(friendId, fileId, blob, 0, (sent) => {
-        if (sent % 8 === 0 || sent >= total) {
+      try {
+        await streamChunks(friendId, fileId, blob, 0, (sent) => {
+          // Report on every batch (4 chunks) so the bar moves smoothly
+          // instead of jumping in 8-chunk steps.
           useApp.getState().setFileProgress(fileId, { total, received: sent, ready: false, friendId })
+        })
+      } catch (e) {
+        if (e instanceof Error && e.message === FILE_CANCELLED) {
+          // Deliberate stop, not a failure: keep the card's partial progress
+          // and its Retry button, but don't shout an error.
+          toastInfo(translate(locale(), 'files.stopped'), safeName)
+          return null
         }
-      }).catch(() => {
+        // The message is out but the bytes are not: that is a failed send.
+        // Return the error so the composer surfaces it (and the card's Retry
+        // stays meaningful) instead of reporting success.
         toastError('File not sent', translate(locale(), 'files.sendFailed', { name: safeName }))
-      })
+        return translate(locale(), 'files.sendFailed', { name: safeName })
+      }
     }
     return null
   }
@@ -1176,11 +1220,21 @@ export function bindChat(
   }
 
   async function requestFile(friendId: string, fileId: string, fromSeq = 0): Promise<void> {
+    // A request that lands on zero peers used to vanish silently and the
+    // card sat at 0% until the user thought to press Retry. Wait briefly
+    // for the peer channel — a reload or reconnect often lands inside this
+    // window — and only give up after that.
     const inst = p2p()
-    if (!inst || inst.peerCount(friendId) === 0) return
-    await inst
-      .sendAction(friendId, 'fget', { v: 1, to: friendId, from: me, fileId, fromSeq })
-      .catch(() => {})
+    if (!inst) return
+    for (let attempt = 0; attempt < 8; attempt++) {
+      if (inst.peerCount(friendId) > 0) {
+        await inst
+          .sendAction(friendId, 'fget', { v: 1, to: friendId, from: me, fileId, fromSeq })
+          .catch(() => {})
+        return
+      }
+      await new Promise((r) => setTimeout(r, 500))
+    }
   }
 
   async function requestPeerProfile(friendId: string): Promise<void> {
@@ -1416,11 +1470,24 @@ export function bindChat(
     kind: 'offer' | 'accept' | 'decline' | 'hangup',
     callId: string,
   ): Promise<boolean> {
+    // Presence can read green while the DM data channel is still wedged or
+    // still handshaking — trystero silently drops actions sent to zero active
+    // peers, which used to mean the far side never rang and the caller just
+    // stared at "Ringing…" for 45s. Wait briefly for the channel, then fail
+    // fast so the UI can say so.
     try {
       const inst = p2p()
       if (!inst) return false
-      await inst.sendAction(friendId, 'call', { v: 1, to: friendId, from: me, kind, callId })
-      return true
+      // Teardown signals are best-effort: never make the user wait on them.
+      const attempts = kind === 'offer' || kind === 'accept' ? 6 : 1
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        if (inst.peerCount(friendId) > 0) {
+          await inst.sendAction(friendId, 'call', { v: 1, to: friendId, from: me, kind, callId })
+          return true
+        }
+        if (attempt < attempts - 1) await new Promise((r) => setTimeout(r, 250))
+      }
+      return false
     } catch {
       return false
     }
@@ -1467,6 +1534,7 @@ export function bindChat(
     sendFile,
     requestFile,
     resendFile,
+    cancelFileSend,
     requestPeerProfile,
     sendCtrl,
     onInvite,

@@ -10,6 +10,7 @@ import { useApp } from '../store/app'
 import ProfileCard from './ProfileCard'
 import ConfirmModal from './ConfirmModal'
 import { resolveLocale, translate } from '../lib/i18n'
+import { toastError } from '../lib/feedback'
 import { useStoredImage } from './useStoredImage'
 
 // Profile card: banner, avatar, styled name, theme colors. Own profile comes
@@ -161,7 +162,13 @@ export default function ProfileModal({
   async function doRemoveFriend() {
     setConfirmingRemove(false)
     const session = await import('../lib/session')
-    await session.unfriend(userId).catch(() => {})
+    try {
+      await session.unfriend(userId)
+    } catch {
+      // Don't claim success when the removal failed — say so instead.
+      toastError(translate(l, 'friends.removeFailed'), '')
+      return
+    }
     useApp.getState().pushToast({
       title: translate(l, 'friends.removed'),
       body: translate(l, 'friends.removedBody'),

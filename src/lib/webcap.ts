@@ -25,6 +25,14 @@ export function hasWebRTC(): boolean {
   return typeof RTCPeerConnection !== 'undefined'
 }
 
+/** True when microphone/camera capture is available at all.
+ *  Missing in insecure contexts (plain `http://`), where `mediaDevices` is
+ *  simply undefined — getUserMedia would then throw a raw TypeError instead
+ *  of a permission error. */
+export function hasUserMedia(): boolean {
+  return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+}
+
 /** Throw a clear, user-presentable error when WebRTC is missing. */
 export function requireWebRTC(): void {
   if (!hasWebRTC()) throw new P2PUnavailableError()

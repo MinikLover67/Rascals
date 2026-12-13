@@ -530,9 +530,17 @@ export const useApp = create<AppState>((set) => ({
       }
       // No doubles: same title+body anywhere in the stack within 10 s.
       // (Live msg + history-offer races, targeted + broadcast friend-request
-      // knocks ~5 s apart, and reconnect replays all land here.)
-      if (s.toasts.some((x) => x.title === t.title && x.body === t.body && now - (x.at ?? 0) < 10000)) {
-        return s
+      // knocks ~5 s apart, and reconnect replays all land here.) Repeat hits
+      // bump the count and re-arm the timer instead of vanishing — a repeated
+      // failure the user never sees is worse than a stack entry.
+      const dupIdx = s.toasts.findIndex(
+        (x) => x.title === t.title && x.body === t.body && now - (x.at ?? 0) < 10000,
+      )
+      if (dupIdx >= 0) {
+        const next = [...s.toasts]
+        const cur = next[dupIdx]
+        next[dupIdx] = { ...cur, count: (cur.count ?? 1) + 1, at: now }
+        return { toasts: next }
       }
       return {
         toasts: [...s.toasts.slice(-3), { ...t, count: t.count ?? 1, id: `${now}-${Math.random().toString(36).slice(2)}`, at: now }],

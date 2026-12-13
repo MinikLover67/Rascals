@@ -10,7 +10,10 @@ import { shapeDisplayName } from './format'
 export function decodeInvite(
   code: string,
 ): { userId: string; displayName: string } | null {
-  const m = /^rascal1:([^:]+):(.+)$/.exec(code.trim())
+  // People paste the invite out of chat/notes/URLs — "hey add me
+  // rascal1:abc:name" or "https://x/#rascal1:abc:name". Find the token
+  // anywhere in the input instead of demanding an exact full match.
+  const m = /rascal1:([^:\s]+):([^\s]+|.+?)(?=\s|$|[#?&>])/.exec(code.trim())
   if (!m) return null
   try {
     // Shape the claimed name: invite codes are peer-controlled input.

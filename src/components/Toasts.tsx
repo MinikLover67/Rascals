@@ -39,7 +39,10 @@ function ToastCard({ t, onOpen }: { t: Toast; onOpen: (t: Toast) => void }) {
     if (paused || hidden) return
     const timer = window.setTimeout(() => dismissToast(t.id), 6000)
     return () => window.clearTimeout(timer)
-  }, [paused, hidden, t.id, dismissToast])
+    // `at` changes when a repeat arrival merges into this card — the timer
+    // must re-arm then, or the card can expire while messages are still
+    // arriving and the count is still climbing.
+  }, [paused, hidden, t.id, t.at, dismissToast])
 
   return (
     <div
@@ -107,7 +110,7 @@ export default function Toasts() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed end-4 bottom-[calc(7rem+env(safe-area-inset-bottom,0px))] z-[70] flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-2 sm:bottom-[max(1rem,env(safe-area-inset-bottom,0px))]"
+      className="pointer-events-none fixed end-4 bottom-[calc(7rem+env(safe-area-inset-bottom,0px))] z-[90] flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-2 sm:bottom-[max(1rem,env(safe-area-inset-bottom,0px))]"
     >
       {toasts.map((t) => (
         <ToastCard key={t.id} t={t} onOpen={open} />

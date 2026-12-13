@@ -223,6 +223,19 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Tailwind v4's preflight no longer sets cursor:pointer on buttons — every
+   clickable control showed the arrow cursor. Restore it (excluding disabled,
+   which keeps the default not-allowed affordance). */
+button:not(:disabled),
+[role='button']:not(:disabled),
+label[for],
+select:not(:disabled) {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+
 /* Tauri custom-window drag region */
 [data-tauri-drag-region] {
   -webkit-app-region: drag;
@@ -320,6 +333,26 @@ button.bg-rascal-accent {
   .msg-in {
     animation: card-pop-fade 0.12s ease both !important;
   }
+  /* Infinite indicators must NOT freeze: a dead spinner reads as "the app
+     hung". Swap rotation/pulse for a quiet opacity blink — the
+     reduced-motion-safe "working" signal. */
+  .animate-spin,
+  .animate-pulse,
+  .loader-dot,
+  .loader-leap {
+    animation: reduce-motion-blink 1.2s ease-in-out infinite alternate !important;
+  }
+}
+@keyframes reduce-motion-blink {
+  from { opacity: 1; }
+  to { opacity: 0.35; }
+}
+
+/* While a file drag is over the window (App sets [data-drop-active] on
+   <html>), the composer pill lights up as the drop destination. */
+html[data-drop-active='1'] .cmp-pill {
+  border-color: var(--color-rascal-primary);
+  box-shadow: 0 0 0 3px var(--color-rascal-accent-soft);
 }
 
 /* Selection and keyboard focus. */
