@@ -1,7 +1,6 @@
 // Full-app background layer for the non-standard looks. Sits behind every
-// panel; combined with the [data-bg-glass] CSS in index.css (panels turn
-// translucent + backdrop-blurred), this produces the acrylic / image /
-// App-background rendering remains backward-compatible for saved local settings.
+// panel. Acrylic / image / App-background rendering remains
+// backward-compatible for saved local settings.
 
 import { useEffect, useState } from 'react'
 import { useApp } from '../store/app'

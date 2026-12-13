@@ -108,7 +108,7 @@ if (!app.requestSingleInstanceLock()) {
       minWidth: 940,
       minHeight: 600,
       title: 'Rascals',
-      backgroundColor: '#f2f4f2',
+      backgroundColor: '#f0efeb',
       // The custom in-app title bar drives Tauri window controls; without
       // them a frameless window would have no min/max/close at all.
       frame: true,

@@ -17,6 +17,10 @@ export default defineConfig({
     watch: { ignored: ['**/src-tauri/**'] },
   },
   envPrefix: ['VITE_', 'TAURI_'],
+  // Relative asset URLs so the built app works when served from a subpath
+  // (and inside Tauri's custom protocol) — absolute `/assets/...` paths 404
+  // there, which silently drops the app font back to system-ui.
+  base: './',
   build: {
     target: process.env.TAURI_ENV_PLATFORM ? 'chrome105' : 'esnext',
     minify: !process.env.TAURI_ENV_DEBUG ? 'esbuild' : false,
