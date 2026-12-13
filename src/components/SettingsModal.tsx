@@ -15,6 +15,7 @@ import {
   User,
   Volume2,
   X,
+  Languages,
   type LucideIcon,
 } from 'lucide-react'
 import { exportIdentity, importIdentity, renameIdentity } from '../lib/identity'
@@ -56,11 +57,13 @@ type SectionId =
   | 'gifs'
   | 'updates'
   | 'connection'
+  | 'language'
 
 const SECTIONS: Array<{ id: SectionId; label: string; icon: LucideIcon }> = [
   { id: 'profile', label: 'Profile', icon: User },
   { id: 'sounds', label: 'Sounds', icon: Volume2 },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'language', label: 'Language', icon: Languages },
   { id: 'startup', label: 'Startup', icon: Power },
   { id: 'voice', label: 'Voice & calls', icon: Mic },
   { id: 'network', label: 'Network relay', icon: Globe },
@@ -80,7 +83,7 @@ const NAV_GROUPS: Array<{ heading: string; items: typeof SECTIONS }> = [
   {
     heading: 'App',
     items: SECTIONS.filter((s) =>
-      ['sounds', 'notifications', 'startup', 'gifs', 'updates'].includes(s.id),
+      ['sounds', 'notifications', 'language', 'startup', 'gifs', 'updates'].includes(s.id),
     ),
   },
   {
@@ -419,8 +422,8 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
               </Section>
             )}
 
-            {section === 'notifications' && (
-              <Section icon={Globe} title={translate(resolveLocale(settings.language), 'settings.language')}>
+            {section === 'language' && (
+              <Section icon={Languages} title={translate(resolveLocale(settings.language), 'settings.language')}>
                 <Row
                   label={translate(resolveLocale(settings.language), 'settings.language')}
                   note={translate(resolveLocale(settings.language), 'settings.languageHint')}

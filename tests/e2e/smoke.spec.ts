@@ -439,3 +439,43 @@ test('mobile layout uses a bottom tab bar instead of rail and sidebar', async ({
   await page.getByTestId('mobile-tab-friends').click()
   await expect(page.getByRole('heading', { name: 'Friends' })).toBeVisible()
 })
+
+test('language has its own settings section and the picker drives the locale', async ({ page }) => {
+  await onboard(page, 'Picker')
+  await openHomeSidebar(page)
+  if ((page.viewportSize()?.width ?? 1440) < 640) await page.getByTestId('mobile-tab-profile').click()
+  await page.getByRole('button', { name: 'Settings' }).last().click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await page.getByRole('button', { name: 'Language' }).click()
+  await expect(page.getByTestId('language-select')).toBeVisible()
+  await page.getByTestId('language-select').selectOption('ar')
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await page.getByTestId('language-select').selectOption('en')
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
+})
+
+test('add-friend panel shows your invite code with copy and QR', async ({ page }) => {
+  await onboard(page, 'Coder')
+  await page.getByRole('button', { name: 'Add friend' }).click()
+  const code = page.getByTestId('my-invite-code')
+  await expect(code).toBeVisible()
+  await expect(code).toContainText('rascal1:')
+  await page.getByTestId('add-panel-copy-code').click()
+  await expect(page.getByTestId('add-panel-copy-code')).toHaveText('Copied')
+  await page.getByTestId('add-panel-qr-toggle').click()
+  await expect(page.getByTestId('add-panel-qr').locator('svg')).toBeVisible()
+  await page.getByTestId('add-panel-qr-toggle').click()
+  await expect(page.getByTestId('add-panel-qr')).toBeHidden()
+})
+
+test('a pasted sentence containing an invite code still works', async ({ page }) => {
+  await onboard(page, 'Paster')
+  await page.getByRole('button', { name: 'Add friend' }).click()
+  await page
+    .getByTestId('friends-add-input')
+    .fill('hey, add me here: rascal1:bbbbbbbb:Bobby — that is my code')
+  await page.getByTestId('friends-add-button').click()
+  await expect(page.getByTestId('toast')).toContainText('Request sent')
+  await page.getByRole('button', { name: /Pending \d+/ }).click()
+  await expect(page.getByTestId('request-out').first()).toBeVisible()
+})

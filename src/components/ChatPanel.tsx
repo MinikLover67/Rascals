@@ -17,7 +17,7 @@ import { getVoice } from '../lib/session'
 import { renderMarkdown } from '../lib/md'
 import { extractYouTubeId } from '../lib/youtube'
 import { markReadNow, useApp, EMPTY_MESSAGES, EMPTY_PINS, type ChatMessage } from '../store/app'
-import { shortUid, fmtBytes } from '../lib/format'
+import { shortUid, fmtBytes, fmtDayLocale, fmtTimeLocale } from '../lib/format'
 import { MAX_FILE_BYTES } from '../lib/chat'
 import { onDropFiles } from '../lib/dropfiles'
 import { collectPastedFiles, dedupeImageDupes } from '../lib/clipboard'
@@ -26,17 +26,12 @@ import { resolveLocale, translate } from '../lib/i18n'
 import { ensureNotifyPermission } from '../lib/notify'
 import ConfirmModal from './ConfirmModal'
 
-function fmtTime(ts: number): string {
-  const d = new Date(ts)
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+function fmtTime(ts: number, locale: string): string {
+  return fmtTimeLocale(ts, locale)
 }
 
-function fmtDay(ts: number): string {
-  return new Date(ts).toLocaleDateString([], {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })
+function fmtDay(ts: number, locale: string): string {
+  return fmtDayLocale(ts, locale)
 }
 
 /** Scroll a message into view (reply quotes jump to the original). */
@@ -153,6 +148,8 @@ function Bubble({
   onProfile: (uid: string) => void
 }) {
   const [picking, setPicking] = useState(false)
+  const lang = useApp((s) => s.settings.language)
+  const appLocale = resolveLocale(lang)
   const [copied, setCopied] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
   const copyTimer = useRef<number | null>(null)
@@ -202,7 +199,7 @@ function Bubble({
       <div className="flex justify-center">
         <div className="flex items-center gap-3 rounded-[10px] border border-rascal-primary bg-rascal-panel px-4 py-3 text-[13px] text-rascal-text">
           <span>{m.body}</span>
-          <span className="text-[11px] text-rascal-muted">{fmtTime(m.ts)}</span>
+          <span className="text-[11px] text-rascal-muted">{fmtTime(m.ts, appLocale)}</span>
         </div>
       </div>
     )
@@ -211,7 +208,7 @@ function Bubble({
     return (
       <div className={`flex ${m.mine ? 'justify-end' : 'justify-start'}`}>
         <div className="rounded-[14px] border border-rascal-line bg-rascal-panel px-[14px] py-[10px] text-[13px] text-rascal-muted">
-          message deleted
+          {translate(appLocale, 'msgs.deleted')}
         </div>
       </div>
     )
@@ -244,7 +241,7 @@ function Bubble({
             {senderName}
           </button>
           <span className="shrink-0 text-[11px] text-rascal-muted" data-volatile="timestamp">
-            {fmtTime(m.ts)}{m.editedAt ? ' (edited)' : ''}
+            {fmtTime(m.ts, appLocale)}{m.editedAt ? ` ${translate(appLocale, 'msgs.edited')}` : ''}
           </span>
         </div>
         <div
@@ -301,12 +298,12 @@ function Bubble({
         )}
         {!m.sys && (
           <span className="pointer-events-none flex gap-1 opacity-0 transition-opacity duration-200 ease-smooth group-hover:pointer-events-auto group-hover:opacity-100 group-hover:delay-100">
-            <button onClick={() => onReply(m)} title="Reply" aria-label="Reply" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Reply size={14} /></button>
-            <button onClick={() => setPicking((v) => !v)} title="React" aria-label="React" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><SmilePlus size={14} /></button>
-            <button onClick={() => void copyMessage()} title="Copy message" aria-label="Copy message" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
-            <button onClick={() => void chatFor(chatKey).sendPin(chatKey, m.id, !pinned).catch(() => {})} title={pinned ? 'Unpin' : 'Pin'} aria-label={pinned ? 'Unpin' : 'Pin'} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary">{pinned ? <PinOff size={14} /> : <Pin size={14} />}</button>
-            {m.mine && !m.file && !m.sys && <button onClick={() => onEdit(m)} title="Edit" aria-label="Edit" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Pencil size={14} /></button>}
-            {m.mine && !m.sys && <button onClick={() => onDelete(m)} title="Delete" aria-label="Delete" className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Trash2 size={14} /></button>}
+            <button onClick={() => onReply(m)} title={translate(appLocale, 'common.reply')} aria-label={translate(appLocale, 'common.reply')} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Reply size={14} /></button>
+            <button onClick={() => setPicking((v) => !v)} title={translate(appLocale, 'common.react')} aria-label={translate(appLocale, 'common.react')} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><SmilePlus size={14} /></button>
+            <button onClick={() => void copyMessage()} title={translate(appLocale, 'common.copyMessage')} aria-label={translate(appLocale, 'common.copyMessage')} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary">{copied ? <Check size={14} /> : <Copy size={14} />}</button>
+            <button onClick={() => void chatFor(chatKey).sendPin(chatKey, m.id, !pinned).catch(() => {})} title={pinned ? translate(appLocale, 'common.unpin') : translate(appLocale, 'common.pin')} aria-label={pinned ? translate(appLocale, 'common.unpin') : translate(appLocale, 'common.pin')} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary">{pinned ? <PinOff size={14} /> : <Pin size={14} />}</button>
+            {m.mine && !m.file && !m.sys && <button onClick={() => onEdit(m)} title={translate(appLocale, 'common.edit')} aria-label={translate(appLocale, 'common.edit')} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Pencil size={14} /></button>}
+            {m.mine && !m.sys && <button onClick={() => onDelete(m)} title={translate(appLocale, 'common.delete')} aria-label={translate(appLocale, 'common.delete')} className="grid h-7 w-7 place-items-center rounded-md text-rascal-muted transition-colors duration-150 hover:bg-rascal-el hover:text-rascal-text focus-visible:outline-2 focus-visible:outline-rascal-primary"><Trash2 size={14} /></button>}
           </span>
         )}
       </div>
@@ -551,9 +548,9 @@ function ChatPanelInner({ chatKey }: { chatKey: string }) {
   )
   // Day dividers precomputed without mutating render-local state.
   const dated = useMemo(() => {
-    const days = visible.map((m) => fmtDay(m.ts))
+    const days = visible.map((m) => fmtDay(m.ts, l))
     return visible.map((m, i) => ({ m, day: days[i], showDay: i === 0 || days[i] !== days[i - 1] }))
-  }, [visible])
+  }, [visible, l])
 
   // Message grouping (Discord-style): consecutive messages from the same
   // author within the window share one block — name and time show once.

@@ -16,6 +16,8 @@ const ACTIVITY_CLASSES = ['bg-rascal-el', 'bg-rascal-primary/35', 'bg-rascal-pri
 
 /** Qoder Sessions-style activity card, computed from real local message timestamps. */
 function ActivityCard({ messages }: { messages: Record<string, ChatMessage[]> }) {
+  const lang = useApp((s) => s.settings.language)
+  const appLocale = resolveLocale(lang)
   const { cells, total } = useMemo(() => {
     const counts = new Map<string, number>()
     for (const chat of Object.values(messages)) {
@@ -37,13 +39,13 @@ function ActivityCard({ messages }: { messages: Record<string, ChatMessage[]> })
       const count = counts.get(key) ?? 0
       const bucket = count === 0 ? 0 : count <= Math.max(1, max * 0.25) ? 1 : count <= max * 0.5 ? 2 : count <= max * 0.75 ? 3 : 4
       out.push({
-        label: d.toLocaleDateString([], { month: 'short', day: 'numeric' }),
+        label: d.toLocaleDateString(appLocale || undefined, { month: 'short', day: 'numeric' }),
         count,
         bucket,
       })
     }
     return { cells: out, total: totalCount }
-  }, [messages])
+  }, [messages, appLocale])
 
   return (
     <div data-testid="activity-card" className="mt-4 w-full max-w-[560px] rounded-2xl border border-rascal-line bg-rascal-panel p-4 shadow-panel">

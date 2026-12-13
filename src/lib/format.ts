@@ -13,6 +13,23 @@ export function shapeDisplayName(raw: unknown): string {
   return [...clean].slice(0, MAX_NAME_CHARS).join('')
 }
 
+/** Format helpers that follow the APP locale (not the OS one): a user who
+ *  picks Arabic on an English OS should get Arabic dates, and vice versa. */
+export function fmtTimeLocale(ts: number, locale: string): string {
+  return new Date(ts).toLocaleTimeString(locale || undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export function fmtDayLocale(ts: number, locale: string): string {
+  return new Date(ts).toLocaleDateString(locale || undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
 export function fmtBytes(n: number): string {
   if (n < 1024) return `${n} B`
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`

@@ -26,7 +26,7 @@ import { checkForUpdates } from './lib/updater'
 import { useIsMobile } from './lib/useIsMobile'
 import { pairingKeyFromUrl } from './lib/pairing'
 import { groupChatKey, useApp } from './store/app'
-import { isRTL, resolveLocale } from './lib/i18n'
+import { isRTL, resolveLocale, translate } from './lib/i18n'
 
 function Onboarding({ onDone }: { onDone: (id: Identity) => void }) {
   const [name, setName] = useState('')
@@ -196,11 +196,13 @@ type MobileTab = 'chats' | 'friends' | 'servers' | 'profile'
 /** Phone layout (below 640px): bottom tab bar in the thumb zone instead of
  *  the desktop rail + sidebar. Screens reuse the desktop panels. */
 function MobileTabs({ tab, setTab }: { tab: MobileTab; setTab: (t: MobileTab) => void }) {
+  const lang = useApp((s) => s.settings.language)
+  const l = resolveLocale(lang)
   const tabs: Array<{ id: MobileTab; label: string; Icon: typeof MessageSquare }> = [
-    { id: 'chats', label: 'Chats', Icon: MessageSquare },
-    { id: 'friends', label: 'Friends', Icon: Users },
-    { id: 'servers', label: 'Servers', Icon: Server },
-    { id: 'profile', label: 'Profile', Icon: User },
+    { id: 'chats', label: translate(l, 'nav.chats'), Icon: MessageSquare },
+    { id: 'friends', label: translate(l, 'nav.friends'), Icon: Users },
+    { id: 'servers', label: translate(l, 'nav.servers'), Icon: Server },
+    { id: 'profile', label: translate(l, 'nav.profile'), Icon: User },
   ]
   return (
     <nav aria-label="Mobile" data-testid="mobile-tabbar" className="flex shrink-0 border-t border-rascal-line bg-rascal-panel pb-[env(safe-area-inset-bottom)]">
@@ -457,6 +459,20 @@ export default function App() {
     const loc = resolveLocale(language)
     document.documentElement.lang = loc
     document.documentElement.dir = isRTL(loc) ? 'rtl' : 'ltr'
+  }, [language])
+
+  // "Follow system" must track LIVE OS language changes, not just boot time.
+  useEffect(() => {
+    if (language !== 'system') return
+    const onChange = () => {
+      // Touch the store so every resolveLocale(…) consumer re-renders.
+      useApp.setState({ settings: { ...useApp.getState().settings } })
+      const loc = resolveLocale('system')
+      document.documentElement.lang = loc
+      document.documentElement.dir = isRTL(loc) ? 'rtl' : 'ltr'
+    }
+    window.addEventListener('languagechange', onChange)
+    return () => window.removeEventListener('languagechange', onChange)
   }, [language])
 
   useEffect(() => {
