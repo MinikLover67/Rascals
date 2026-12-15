@@ -10,7 +10,7 @@ npm run test    # vitest unit tests (pure protocol/display logic)
 npm run build   # tsc -b && vite build
 ```
 
-Run all three after code changes; report exact commands + exit codes. Do NOT run `test:e2e`/`test:visual` (Playwright) — e2e is manual/user-run only.
+Run all three after code changes; report exact commands + exit codes. Do NOT run `test:e2e`, `test:visual`, or `test:all` (`test:all` chains the Playwright e2e suite) — e2e is manual/user-run only. `npm run test` is safe: vitest runs in node environment, no browser provider configured.
 
 ## Workflow
 
