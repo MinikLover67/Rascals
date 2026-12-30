@@ -1,32 +1,18 @@
-<p align="center">
-  <img src="docs/branding/logo-mark-hero.svg" alt="Rascals logo" width="128" />
-</p>
+![Rascals logo](docs/branding/logo-mark-hero.svg)
 
-<h1 align="center">Rascals</h1>
+# Rascals
 
-<p align="center">
-  <strong>Chat with your friends directly. No account, no server, no one in between.</strong><br/>
-  Rascals is a free desktop chat where you and the people you talk to connect straight to each other over encrypted WebRTC. No company stores your messages, because there is no server storing your messages.
-</p>
+Chat with your friends directly. No account, no server, no one in between. Rascals is a free desktop chat where you and the people you talk to connect straight to each other over encrypted WebRTC. No company stores your messages, because there is no server storing your messages.
 
-<p align="center">
-  <em>Beta</em>: still being tested, bugs happen. Found one? <a href="SECURITY.md">SECURITY.md</a> tells you how to report it.
-</p>
+*Beta*: still being tested, bugs happen. Found one? [SECURITY.md](SECURITY.md) tells you how to report it.
 
-<p align="center">
-  <a href="https://github.com/MinikLover67/Rascals/releases"><img src="https://img.shields.io/github/v/release/MinikLover67/Rascals?include_prereleases" alt="Latest release"/></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"/></a>
-  <a href="https://github.com/MinikLover67/Rascals/releases"><img src="https://img.shields.io/github/downloads/MinikLover67/Rascals/total" alt="Downloads"/></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-blue" alt="platform: Windows and Linux"/>
-</p>
+[![Latest release](https://shieldcn.dev/badge/Latest-release-blue.svg)](https://github.com/MinikLover67/Rascals/releases)
+[![License: MIT](https://shieldcn.dev/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform](https://shieldcn.dev/badge/Platform-Windows-Linux-blue.svg)](https://github.com/MinikLover67/Rascals/releases)
 
-<p align="center">
-  <img src="docs/brag.gif" alt="Rascals in 7 seconds" width="600" />
-</p>
+![Rascals in 7 seconds](docs/brag.gif)
 
-<p align="center">
-  <em>7-second demo, straight from the app</em> · <a href="docs/brag.mp4">HD MP4</a>
-</p>
+*7-second demo, straight from the app* · [HD MP4](docs/brag.mp4)
 
 ---
 
