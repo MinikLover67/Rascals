@@ -341,16 +341,17 @@ export function bindChat(
 
   async function flushOutbox(): Promise<void> {
     if (!p2p() && !getDmMailbox()) return
+    const delivery = await bloodDelivery
     const now = Date.now()
     const due: Array<{ friendId: string; m: ChatMessage; forceFallback: boolean }> = []
     for (const [friendId, list] of Object.entries(useApp.getState().messages)) {
       for (const m of list) {
         if (!m.mine || m.deleted) continue
-        if (bloodDelivery) {
+        if (delivery) {
           const state = m.status === 'queued' ? 1 : m.status === 'sent' ? 2 : 0
           if (!state) continue
           const elapsed = Math.max(0, Math.min(300000, now - (outboxSentAt.get(m.id) ?? 0)))
-          const action = bloodDelivery(state, outboxAttempts.get(m.id) ?? 0, elapsed, 0)
+          const action = delivery(state, outboxAttempts.get(m.id) ?? 0, elapsed, 0)
           if (action) due.push({ friendId, m, forceFallback: action === 2 })
           continue
         }
@@ -1297,6 +1298,7 @@ export function bindChat(
   }
 
   async function peerBecameAvailable(friendId: string): Promise<void> {
+    const delivery = await bloodDelivery
     const s = useApp.getState()
     // They just came online — push our look so their cache is current
     // without them having to Refresh, then do the usual catch-up.
@@ -1309,9 +1311,9 @@ export function bindChat(
       (m) => {
         if (!m.mine || m.deleted) return false
         const elapsed = Date.now() - (outboxSentAt.get(m.id) ?? 0)
-        if (bloodDelivery) {
+        if (delivery) {
           const state = m.status === 'queued' ? 1 : m.status === 'sent' ? 2 : 0
-          return bloodDelivery(state, 0, Math.max(0, Math.min(300000, elapsed)), 1) === 1
+          return delivery(state, 0, Math.max(0, Math.min(300000, elapsed)), 1) === 1
         }
         return m.status === 'queued' || (m.status === 'sent' && elapsed >= OUTBOX_RETRY_MS)
       },
