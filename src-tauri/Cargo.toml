@@ -1,7 +1,7 @@
 [package]
 name = "rascals"
 version = "0.3.8"
-description = "Rascals — private peer-to-peer chat for desktop"
+description = "Private peer-to-peer desktop chat over encrypted WebRTC"
 authors = ["Rascals"]
 edition = "2021"
 rust-version = "1.77"

@@ -1,10 +1,12 @@
-// Vite emits the Blood core as an asset instead of parsing Wasm as JavaScript.
+// The Blood core ships as a fetched Wasm asset: Vite copies the file and keeps
+// it out of the JS bundle. Tests in Node (no fetch/location) read the same
+// artifact from disk, so this loader stays browser-only.
 const files = import.meta.glob<string>('../blood-*.wasm', {
   eager: true, query: '?url', import: 'default',
 })
 
 async function loadDelivery() {
-  if (import.meta.env.VITE_BLOOD !== '1') return undefined
+  if (import.meta.env.VITE_BLOOD !== '1' || typeof window === 'undefined') return undefined
   const url = files['../blood-core.wasm']
   if (!url) throw new Error('Missing Blood core asset')
   const response = await fetch(url)

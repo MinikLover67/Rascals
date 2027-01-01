@@ -2,10 +2,10 @@
 
 Living checklist of unfinished work. Checked items are done and proven.
 
-Linux support is BACK (v0.2.0): deb/rpm/AppImage built by CI, acrylic falls
-back to in-app colors (WebKitGTK has no compositor blur), tray + autostart +
-updater verified. The old Arch installer stays retired; macOS remains
-unsigned/notarized-only.
+Linux support is BACK (v0.2.0): deb/rpm/AppImage built by CI, shipped as
+Electron builds (bundled Chromium, full WebRTC) because WebKitGTK has no
+working WebRTC backend. Tray + autostart + updater verified. The old Arch
+installer stays retired; macOS remains unsigned/notarized-only.
 
 ## 1. File sharing
 
@@ -32,6 +32,7 @@ Core exists (`getDisplayMedia` in `src/lib/voice.ts`, tiles in `VoiceParticipant
 
 ## 3. Everything else pending
 
+- [ ] Document and finish the Blood delivery-core migration (`blood/`) with measured benchmarks
 - [ ] Rotate the GitHub token to minimal scopes (it currently has full scopes)
 - [ ] Delete temp/proof PNGs + scratch scripts from repo root before next release push
 - [x] Commit + push: beta disclaimers in `install-linux.sh` / `README.md`, `upload-assets.ps1` helper

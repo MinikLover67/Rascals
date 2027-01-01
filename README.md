@@ -5,147 +5,79 @@
 <h1 align="center">Rascals</h1>
 
 <p align="center">
-  <strong>Chat with your friends directly. No account, no server, no one in between.</strong><br/>
-  Rascals is a free desktop chat where you and the people you talk to connect straight to each other over encrypted WebRTC. No company stores your messages, because there is no server storing your messages.
+  <strong>Private peer-to-peer chat. No account. No message server.</strong><br/>
+  Talk, share files and call your friends directly over encrypted WebRTC.
 </p>
 
-<p align="center">
-  <em>Beta</em>: still being tested, bugs happen. Found one? <a href="SECURITY.md">SECURITY.md</a> tells you how to report it.
-</p>
+<p align="center"><em>Beta software: expect bugs. Read <a href="SECURITY.md">the security notes</a> before relying on it.</em></p>
 
 <p align="center">
   <a href="https://github.com/MinikLover67/Rascals/releases"><img src="https://img.shields.io/github/v/release/MinikLover67/Rascals?include_prereleases" alt="Latest release"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"/></a>
   <a href="https://github.com/MinikLover67/Rascals/releases"><img src="https://img.shields.io/github/downloads/MinikLover67/Rascals/total" alt="Downloads"/></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-blue" alt="platform: Windows and Linux"/>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-blue" alt="Windows and Linux"/>
 </p>
 
-<p align="center">
-  <img src="docs/brag.gif" alt="Rascals in 7 seconds" width="600" />
-</p>
-
-<p align="center">
-  <em>7-second demo, straight from the app</em> · <a href="docs/brag.mp4">HD MP4</a>
-</p>
+<p align="center"><img src="docs/brag.gif" alt="Short demonstration of Rascals" width="600" /></p>
+<p align="center"><em>See the <a href="docs/brag.mp4">HD demonstration</a>.</em></p>
 
 ---
 
-## Why Rascals instead of Signal / Discord / Tox?
+## What Rascals is
 
-- **No accounts, no phone number.** You connect with invite codes, not signups.
-- **No server in the message path.** Messages go peer-to-peer over WebRTC, so there is no central database of your conversations to leak, sell or subpoena.
-- **Decentralized signaling.** Invite codes work across the internet: different Wi-Fi, different cities. If you're both online, you connect.
-- **Strict NAT?** Rascals ships with a built-in fallback TURN relay, so calls connect out of the box. Prefer zero third parties? Set your own TURN in Settings (media stays end-to-end encrypted either way).
-- **Signed updates, no tracking.** Every copy polls `latest.json` on this repo (daily and on demand in Settings), verifies the minisign signature against a baked-in public key, then installs and restarts. No accounts, no tracking, just one static file.
+Rascals is an open-source desktop messenger for people who want to connect without creating accounts. Friends pair with invite codes; messages, files and calls travel directly between peers over encrypted WebRTC. Public relays help peers discover each other, but they are not a message-history server.
 
-## Honest limitations (and what exists today)
+Rascals is available for **Windows** and **Linux**. Windows uses Tauri; Linux uses Electron with bundled Chromium because the Linux WebKitGTK builds used by Tauri do not provide the WebRTC support this app needs. A standalone browser build is also available from the Releases page. macOS is not currently a signed, supported release.
 
-Rascals is serverless by design. Some trade-offs are permanent, others are on the roadmap. What you should know before trusting it with anything serious:
+## Features
 
-**Already handled**
+- One-to-one, group and server chats, plus voice and video features.
+- Encrypted peer-to-peer messaging and file transfer.
+- Offline queueing while the sender's app remains running; delivery resumes when the peer reconnects.
+- Optional relay-only mode to limit direct peer IP exposure, with the trade-offs described below.
+- Local backups and optional PIN lock. Backups contain your private identity key; keep them secure.
+- Tray/background operation and in-app updates on supported desktop builds.
 
-- **Offline messages.** Chats sent to an offline friend are queued locally and delivered automatically the moment they come back online (`queued` → `sent` → `delivered`). No server needed, but the sender's app must stay running.
-- **Background operation.** Closing the window minimizes to the tray; the app keeps receiving messages and notifications, including via autostart.
-- **Backups.** Profile → "Full backup" exports identity, contacts, servers, group keys and chat history as one JSON file; "Restore backup" imports it. Keep the file private, it contains your secret key.
-- **App lock.** Settings → Security: optional PIN (salted SHA-256, local only) required on every start, with escalating cooldown against guessing.
-- **Strict NAT / firewalls.** Built-in TURN fallback covers symmetric NAT; "Hide my IP" relays everything with zero setup.
+## Privacy and limitations
 
-**Design trade-offs (inherent to serverless P2P)**
+Rascals has no account system and no central message-history server. Signaling uses public relays to exchange connection information. Peers still need a working route to each other; TURN can relay encrypted transport traffic. WebRTC can expose your IP address to a peer unless relay-only mode is enabled. Relay-only connections may fail if relays are unavailable.
 
-- **Both online for live chat.** Delivery needs the sender's app running until the receiver returns; there is no third-party store-and-forward, by design.
-- **IP addresses between peers.** WebRTC peers see each other's IP unless you enable "Hide my IP" (relay-only). There is no onion routing (yet).
-- **Large voice groups.** Voice is a full mesh; every participant uploads to everyone. Fine for a handful of people, not for 50.
-- **No accounts = no cloud sync.** Use Full backup to move between PCs.
+Offline delivery is not cloud store-and-forward: the sender's app must remain running and retry until the recipient reconnects. There is no cloud sync; use a safely stored backup to move data between computers. Voice uses a full mesh and is intended for small groups. Rascals is beta software and has not had an independent security audit. Review [SECURITY.md](SECURITY.md); do not treat marketing copy as a security guarantee.
 
-**On the roadmap**
+## Download and install
 
-- Mobile apps (iOS/Android): blocked by WebRTC background limits on iOS.
-- Webcam calls: camera video in calls/channels is implemented; multi-party video layouts are next.
-- Resume of interrupted file transfers (large files re-stream on reconnect today, but there is no partial-resume mid-transfer yet).
-- Richer server moderation (roles, logs, moderation when the creator is offline).
-- Independent third-party security audit. Today the published self-audit ([SECURITY.md](SECURITY.md)) is the reference.
+Download current artifacts from [GitHub Releases](https://github.com/MinikLover67/Rascals/releases/latest).
 
-**Windows and Linux today.** macOS is not signed/notarized. Windows SmartScreen may warn about the unsigned installer; the Windows build auto-updates inside the app. Linux ships **Electron** builds (bundled Chromium, full WebRTC — see Install), so the .deb/.rpm pull only standard runtime libraries and the AppImage needs `libfuse2` to mount. Code-signing certificates are on the roadmap.
+- **Windows:** run the `Rascals_<version>_x64-setup.exe` installer. Windows may show a SmartScreen warning because the installer is not code-signed.
+- **Debian/Ubuntu:** install the `Rascals_<version>_amd64.deb` package.
+- **Fedora/RHEL:** install the `Rascals_<version>_amd64.rpm` package.
+- **Other Linux distributions:** try the `Rascals_<version>_amd64.AppImage`; some systems require `libfuse2`.
+- **Browser:** download `rascals-web.html` from the latest release and open it in a current Chromium or Firefox browser. Browser storage is separate from the desktop app.
 
-## Install
+Linux packages use Electron/Chromium for WebRTC. They update through the app when supported; if an update fails, download the latest package from Releases.
 
-**Windows:** download `Rascals_<version>_x64-setup.exe` from
-[Releases](https://github.com/MinikLover67/Rascals/releases) and run it.
-Auto-updates arrive inside the app.
+## Build and test
 
-**Linux:** grab `Rascals_<version>_amd64.deb` (Debian/Ubuntu),
-`Rascals_<version>_amd64.rpm` (Fedora/RHEL) or the
-`Rascals_<version>_amd64.AppImage` from
-[Releases](https://github.com/MinikLover67/Rascals/releases).
-Since 0.2.2 these are Electron builds: the app carries its own Chromium,
-which has full WebRTC, so friends, chats, voice calls and file transfer all
-work as a normal desktop app on any x86-64 distro — no WebKitGTK involved,
-nothing to compile (older releases used WebKitGTK and could not do P2P at
-all; if you are on 0.2.1 or older, please install this one manually).
-Since 0.2.3 the Linux app updates itself in-app, like on Windows: a
-banner appears when a new release is out, "Install and restart" downloads
-it (with progress display) and installs it — AppImage installs replace
-themselves, deb/rpm installs ask for your system password once. Downloads
-are sha512-verified over HTTPS from the GitHub releases.
-
-**Why Electron on Linux:** WebKitGTK — the webview every Linux desktop app
-of this kind uses — currently ships **without a working WebRTC backend**
-in any distro build (the GStreamer one was removed from WebKit in 2026
-while its replacement is still in progress), and Rascals' P2P transport
-needs WebRTC. The trade-offs of the Electron build: a standard window
-title bar instead of the custom one, and notifications via the web API.
-If you prefer zero install, `rascals-web.html` on the same release page is
-the identical app for Firefox/Chromium.
-
-## Develop
+Requirements: Node.js 22, npm, Rust, and the platform's Tauri prerequisites for a native Windows build. The Linux application package is built with Electron.
 
 ```bash
-npm install
-npm run dev        # browser preview (separate storage per browser)
-npm run tauri dev  # desktop app (needs Rust + platform webview deps)
-npm run build      # frontend build
-npm run test       # vitest unit tests (pure protocol/display logic)
-npm run lint       # oxlint, must be clean
+npm ci
+npm run dev          # Browser development preview
+npm run build        # TypeScript check and web build
+npm run test         # Unit tests
+npm run test:e2e     # Playwright end-to-end tests
+npm run lint         # oxlint
+npm run tauri dev    # Tauri development app
 ```
 
-Linux webview deps (Debian/Ubuntu):
-`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev`
-(Fedora: `webkit2gtk4.1-devel gtk3-devel libayatana-appindicator3-devel librsvg2-devel`).
+For Debian/Ubuntu Tauri development dependencies, see the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux). Package Linux with `npm run build:electron`.
 
-Cut a release: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version X.Y.Z -Notes "..."`
-then publish `release/vX.Y.Z/*` as a GitHub release (see [RELEASE.md](RELEASE.md)).
+Release instructions are in [RELEASE.md](RELEASE.md). Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-New contributors: see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Help and feedback
 
-## Support & feedback (beta preview)
-
-Something not working? A friend add that never lands, messages stuck, calls with no audio? Don't guess: run the built-in **Connection doctor** (Friends panel, next to "Add friend") for live findings, then use one of these:
-
-- **Self-help page**: [Support (beta)](https://miniklover67.github.io/Rascals/support/):
-  pick what's wrong and get targeted fixes, then send structured feedback in
-  one click. Also served from [docs/support](docs/support/index.html).
-- **[File a bug](https://github.com/MinikLover67/Rascals/issues/new?template=bug_report.yml)**:
-  the form asks you to pick what's broken and paste your Connection doctor
-  report (no messages, no keys). Ideas go to the
-  [feature form](https://github.com/MinikLover67/Rascals/issues/new?template=feature_request.yml).
-- **AI-assisted debugging**: register [mcp/rascals-mcp.mjs](mcp/README.md) in any
-  MCP-capable assistant, paste your copied report, and get a verdict with fix
-  steps (`analyze_rascals_connection`).
-
-Beta feedback is labeled `beta-feedback`, rough reports are welcome.
-
-## Security
-
-See [SECURITY.md](SECURITY.md) for the threat model and the self-audit with
-live proof-of-concept exploits. To report an issue, open a GitHub issue;
-executable proof beats descriptions. Optional third-party check: services like
-[SetRepo](https://setrepo.com) can scan this repo for secrets/dependency CVEs
-(not affiliated and untested by us; the built-in self-audit is authoritative).
+For connection problems, open **Friends → Connection doctor** in Rascals and use **Copy report**. The report is designed not to include messages or keys. Then visit the [Rascals support guide](https://miniklover67.github.io/Rascals/support/), [file a bug](https://github.com/MinikLover67/Rascals/issues/new?template=bug_report.yml), or [suggest a feature](https://github.com/MinikLover67/Rascals/issues/new?template=feature_request.yml). GitHub issues are public: never include invite codes, private keys, passwords or personal details.
 
 ## License
 
-[MIT](LICENSE). Fork it, ship it, build on it.
-
----
-
-If Rascals is useful to you, a star helps other people find it.
+Rascals is released under the [MIT License](LICENSE).

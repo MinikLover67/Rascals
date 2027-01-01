@@ -58,14 +58,14 @@
     "vitest": "^5.0.1"
   },
   "main": "electron/main.cjs",
-  "description": "Rascals — private peer-to-peer chat for desktop",
+  "description": "Private peer-to-peer desktop chat over encrypted WebRTC, without accounts or a central message server.",
   "author": "Rascals",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MinikLover67/Rascals.git"
   },
-  "keywords": [],
-  "license": "ISC",
+  "keywords": ["peer-to-peer", "chat", "webrtc", "desktop", "tauri"],
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/MinikLover67/Rascals/issues"
   },
