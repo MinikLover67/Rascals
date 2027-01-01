@@ -780,7 +780,7 @@ export const useApp = create<AppState>((set) => ({
 }))
 
 // Persist friends + requests + messages + drafts + read markers.
-useApp.subscribe((s) => {
+useApp.subscribe((s, prev) => {
   // Per-key guards: one oversized value (a big message history, file chunks)
   // must not stop the others. Previously a single quota error aborted the
   // whole block, silently dropping every write after it — settings included,
@@ -792,26 +792,27 @@ useApp.subscribe((s) => {
       // Storage full for this key — it just keeps its previous value.
     }
   }
-  put(FRIENDS_KEY, s.friends)
-  put(REQUESTS_KEY, s.requests)
-  put(RECENT_KEY, s.recent)
-  put(FAVORITES_KEY, s.favorites)
-  const trimmed: Record<string, ChatMessage[]> = {}
-  for (const [k, v] of Object.entries(s.messages))
-    trimmed[k] = v.slice(-MAX_STORED_PER_CHAT)
-  put(MESSAGES_KEY, trimmed)
-  put(DRAFTS_KEY, s.drafts)
-  put(LASTREAD_KEY, s.lastRead)
-  put(REACTIONS_KEY, s.reactions)
-  put(PINS_KEY, s.pins)
-  put(FILES_KEY, s.files)
-  // Settings without the wallpaper blob (stored separately, above).
-  put(SETTINGS_KEY, { ...s.settings, bgImage: null })
-  put(BGIMAGE_KEY, s.settings.bgImage)
-  put(GROUPS_KEY, s.groups)
-  put(GKEYS_KEY, s.gkeys)
-  put(FKEYS_KEY, s.fkeys)
-  put(SERVERS_KEY, s.servers)
+  if (prev.friends !== s.friends) put(FRIENDS_KEY, s.friends)
+  if (prev.requests !== s.requests) put(REQUESTS_KEY, s.requests)
+  if (prev.recent !== s.recent) put(RECENT_KEY, s.recent)
+  if (prev.favorites !== s.favorites) put(FAVORITES_KEY, s.favorites)
+  if (prev.messages !== s.messages) {
+    const trimmed: Record<string, ChatMessage[]> = {}
+    for (const [k, v] of Object.entries(s.messages))
+      trimmed[k] = v.slice(-MAX_STORED_PER_CHAT)
+    put(MESSAGES_KEY, trimmed)
+  }
+  if (prev.drafts !== s.drafts) put(DRAFTS_KEY, s.drafts)
+  if (prev.lastRead !== s.lastRead) put(LASTREAD_KEY, s.lastRead)
+  if (prev.reactions !== s.reactions) put(REACTIONS_KEY, s.reactions)
+  if (prev.pins !== s.pins) put(PINS_KEY, s.pins)
+  if (prev.files !== s.files) put(FILES_KEY, s.files)
+  if (prev.settings !== s.settings) put(SETTINGS_KEY, { ...s.settings, bgImage: null })
+  if (prev.settings.bgImage !== s.settings.bgImage) put(BGIMAGE_KEY, s.settings.bgImage)
+  if (prev.groups !== s.groups) put(GROUPS_KEY, s.groups)
+  if (prev.gkeys !== s.gkeys) put(GKEYS_KEY, s.gkeys)
+  if (prev.fkeys !== s.fkeys) put(FKEYS_KEY, s.fkeys)
+  if (prev.servers !== s.servers) put(SERVERS_KEY, s.servers)
 })
 
 export function unreadCount(  messages: ChatMessage[] | undefined,

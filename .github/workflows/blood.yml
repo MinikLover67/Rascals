@@ -1,0 +1,59 @@
+name: Blood integration
+on:
+  push:
+    branches: [blood-rewrite]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: blood
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz -o compiler.tar.gz
+          echo '634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab  compiler.tar.gz' | sha256sum -c -
+          mkdir compiler
+          tar xzf compiler.tar.gz -C compiler
+          chmod -R go-w compiler
+          cd "$GITHUB_WORKSPACE/blood"
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
+          "$RUNNER_TEMP/compiler/blood" build rascals.root --target wasm32-unknown-unknown --emit cdylib -o ../src/blood-core.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-core
+          path: src/blood-core.wasm
+          if-no-files-found: error
+  verify:
+    needs: compile
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      VITE_BLOOD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: blood-core
+          path: src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run test
+      - run: npm run build
+      - run: npm run build:single
+      - run: npm run lint
+      - run: npx playwright install chromium
+      - run: npx playwright test --grep-invert @visual
+      - if: runner.os == 'Windows'
+        run: npm run tauri build -- --no-bundle
+      - if: runner.os == 'Linux'
+        run: npx electron-builder --linux --dir --publish never

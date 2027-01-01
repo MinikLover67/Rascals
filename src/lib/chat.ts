@@ -1,3 +1,5 @@
+import { bloodDelivery } from './blood'
+
 // Chat protocol: E2EE upserts + delivery acks + typing + history sync.
 // Every message is full state {body, replyTo, editedAt, deleted} under an id;
 // edits/deletes are just newer revs. Merge = last-writer-wins by rev.
@@ -344,6 +346,14 @@ export function bindChat(
     for (const [friendId, list] of Object.entries(useApp.getState().messages)) {
       for (const m of list) {
         if (!m.mine || m.deleted) continue
+        if (bloodDelivery) {
+          const state = m.status === 'queued' ? 1 : m.status === 'sent' ? 2 : 0
+          if (!state) continue
+          const elapsed = Math.max(0, Math.min(300000, now - (outboxSentAt.get(m.id) ?? 0)))
+          const action = bloodDelivery(state, outboxAttempts.get(m.id) ?? 0, elapsed, 0)
+          if (action) due.push({ friendId, m, forceFallback: action === 2 })
+          continue
+        }
         if (m.status === 'queued') due.push({ friendId, m, forceFallback: false })
         else if (
           m.status === 'sent' &&
@@ -1296,11 +1306,15 @@ export function bindChat(
       if (m.mine) outboxAttempts.delete(m.id)
     }
     const queued = (s.messages[friendId] ?? []).filter(
-      (m) =>
-        m.mine &&
-        (m.status === 'queued' ||
-          (m.status === 'sent' &&
-            Date.now() - (outboxSentAt.get(m.id) ?? 0) >= OUTBOX_RETRY_MS)),
+      (m) => {
+        if (!m.mine || m.deleted) return false
+        const elapsed = Date.now() - (outboxSentAt.get(m.id) ?? 0)
+        if (bloodDelivery) {
+          const state = m.status === 'queued' ? 1 : m.status === 'sent' ? 2 : 0
+          return bloodDelivery(state, 0, Math.max(0, Math.min(300000, elapsed)), 1) === 1
+        }
+        return m.status === 'queued' || (m.status === 'sent' && elapsed >= OUTBOX_RETRY_MS)
+      },
     )
     for (const m of queued) {
       if (await transmit(friendId, m)) {

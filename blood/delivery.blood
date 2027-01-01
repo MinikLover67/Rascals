@@ -1,0 +1,24 @@
+namespace rascals
+
+// States: settled/ignored = 0, queued = 1, awaiting acknowledgement = 2.
+// Actions: wait = 0, send directly = 1, retry via mailbox = 2.
+@export("delivery_action")
+pub fn root(state: i32, attempts: i32, elapsed_ms: i32, reconnect: i32) -> i32 {
+    if state == 1 { return 1 }
+    if state != 2 { return 0 }
+    if elapsed_ms < 8000 { return 0 }
+    if reconnect == 1 { return 1 }
+    if attempts <= 1 { return 2 }
+    if elapsed_ms < 16000 { return 0 }
+    if attempts == 2 { return 2 }
+    if elapsed_ms < 32000 { return 0 }
+    if attempts == 3 { return 2 }
+    if elapsed_ms < 64000 { return 0 }
+    if attempts == 4 { return 2 }
+    if elapsed_ms < 128000 { return 0 }
+    if attempts == 5 { return 2 }
+    if elapsed_ms < 256000 { return 0 }
+    if attempts == 6 { return 2 }
+    if elapsed_ms < 300000 { return 0 }
+    2
+}
