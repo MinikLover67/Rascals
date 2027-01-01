@@ -1,4 +1,5 @@
 Package {
     name: "rascals"
     entry: "rascals.root"
+    ffi: Ffi { symbols: ["delivery_action"] }
 }
